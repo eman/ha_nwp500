@@ -41,6 +41,7 @@ from .coordinator import (
 from .entity import (
     NWP500Entity,
     is_recirculation_key,
+    sent,
     setup_recirculation_entities,
 )
 
@@ -982,7 +983,7 @@ class NWP500Sensor(NWP500Entity, SensorEntity):  # type: ignore[reportIncompatib
         if not (status := self._status):
             return None
         description = self.entity_description
-        value = getattr(status, description.field, None)
+        value = sent(getattr(status, description.field, None))
         if value is None or description.value_fn is None:
             return value
         return description.value_fn(value)

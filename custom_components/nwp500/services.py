@@ -1204,9 +1204,25 @@ class NWP500ServiceHandler:
         if not success:
             raise HomeAssistantError("Failed to set vacation duration")
 
+    @staticmethod
+    def _require_recirculation(
+        coordinator: NWP500DataUpdateCoordinator, mac_address: str
+    ) -> None:
+        """Refuse a recirculation action on a heater without the module.
+
+        A heater whose features have not arrived yet is let through: the
+        device itself is the judge then.
+        """
+        if coordinator.supports_recirculation(mac_address) is False:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="no_recirculation_module",
+            )
+
     async def async_set_recirculation_mode(self, call: ServiceCall) -> None:
         """Handle set_recirculation_mode service call."""
         coordinator, mac_address = await self._get_coordinator_and_mac(call)
+        self._require_recirculation(coordinator, mac_address)
         mode = call.data[ATTR_RECIRCULATION_MODE]
         _LOGGER.info(
             "Setting recirculation mode to %d for %s", mode, mac_address
@@ -1220,6 +1236,7 @@ class NWP500ServiceHandler:
     async def async_trigger_recirculation(self, call: ServiceCall) -> None:
         """Handle trigger_recirculation service call."""
         coordinator, mac_address = await self._get_coordinator_and_mac(call)
+        self._require_recirculation(coordinator, mac_address)
         _LOGGER.info("Triggering recirculation for %s", mac_address)
         success = await coordinator.async_send_command(
             mac_address, "trigger_recirculation"

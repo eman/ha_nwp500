@@ -1562,6 +1562,9 @@
     "simulator_plan_rejected": {
       "message": "The plan would be rejected ({reason}): {detail}"
     },
+    "no_recirculation_module": {
+      "message": "This water heater has no recirculation module."
+    },
     "simulator_not_enabled": {
       "message": "The hot water simulator isn't running for this water heater. Turn it on in the integration's options; if it is on, Repairs says why it couldn't start."
     },

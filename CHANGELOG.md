@@ -8,7 +8,8 @@
   A heater that reports no module no longer gets the recirculation
   sensors, binary sensors, pump counters or schedule sensor, and the ones
   an earlier version created are removed. A heater whose features arrive
-  after setup gets them once they do.
+  after setup gets them once they do. The set recirculation mode and
+  trigger recirculation actions refuse a heater without the module.
 
 ## [0.22.0] - 2026-11-20
 

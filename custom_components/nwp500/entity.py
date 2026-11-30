@@ -15,6 +15,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from pydantic import MISSING
 
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, STALE_DATA_THRESHOLD
 from .coordinator import NWP500ConfigEntry, NWP500DataUpdateCoordinator
@@ -55,6 +56,16 @@ DEVICE_ATTRIBUTES: Final = frozenset(
         "volume_code",
     }
 )
+
+
+def sent[T](value: T) -> T | None:
+    """A model field's value, or None where the device did not send it.
+
+    nwp500-python leaves an unsent recirculation field as pydantic's
+    MISSING sentinel, which is truthy and no state; to Home Assistant it
+    is unknown, like None.
+    """
+    return None if value is MISSING else value
 
 
 # Every recirculation entity's key starts with this, so a heater without
@@ -493,8 +504,8 @@ class NWP500Entity(CoordinatorEntity[NWP500DataUpdateCoordinator]):
                 panel_code = getattr(device_feature, "panel_sw_code", None)
                 wifi_version = getattr(device_feature, "wifi_sw_version", None)
                 wifi_code = getattr(device_feature, "wifi_sw_code", None)
-                recirc_version = getattr(
-                    device_feature, "recirc_sw_version", None
+                recirc_version = sent(
+                    getattr(device_feature, "recirc_sw_version", None)
                 )
 
                 attrs.update(

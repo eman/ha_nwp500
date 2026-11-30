@@ -7,11 +7,12 @@ from unittest.mock import MagicMock
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pydantic import MISSING
 
 from custom_components.nwp500 import binary_sensor, sensor
 from custom_components.nwp500.const import DOMAIN
 from custom_components.nwp500.coordinator import NWP500Data
-from custom_components.nwp500.entity import is_recirculation_key
+from custom_components.nwp500.entity import is_recirculation_key, sent
 
 MAC = "AA:BB:CC:DD:EE:FF"
 
@@ -175,3 +176,34 @@ async def test_leftover_entries_are_removed_on_a_heater_without_it(
         for e in er.async_entries_for_config_entry(registry, entry.entry_id)
     }
     assert remaining == {kept}
+
+
+def test_an_unsent_field_is_unknown(
+    mock_coordinator: MagicMock,
+    mock_device: MagicMock,
+    mock_device_status: MagicMock,
+):
+    """The library leaves an unsent recirculation field as MISSING."""
+    mock_coordinator.data = {
+        MAC: {"device": mock_device, "status": mock_device_status}
+    }
+    mock_device_status.recirc_temperature = MISSING
+    mock_device_status.recirc_operation_mode = MISSING
+    mock_device_status.recirc_pump_operation_status = MISSING
+    sensors = {d.key: d for d in sensor.SENSOR_DESCRIPTIONS}
+    binary = {d.key: d for d in binary_sensor.BINARY_SENSOR_DESCRIPTIONS}
+
+    for key in ("recirculation_temperature", "recirculation_operation_mode"):
+        entity = sensor.NWP500Sensor(
+            mock_coordinator, MAC, mock_device, sensors[key]
+        )
+        assert entity.native_value is None, key
+    pump = binary_sensor.NWP500BinarySensor(
+        mock_coordinator,
+        MAC,
+        mock_device,
+        binary["recirculation_pump_operation_status"],
+    )
+    assert pump.is_on is None
+    assert sent(MISSING) is None
+    assert sent(0) == 0

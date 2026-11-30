@@ -22,6 +22,7 @@ from .coordinator import (
 from .entity import (
     NWP500Entity,
     is_recirculation_key,
+    sent,
     setup_recirculation_entities,
 )
 
@@ -419,7 +420,7 @@ class NWP500BinarySensor(NWP500Entity, BinarySensorEntity):  # type: ignore[repo
             return None
         if self.entity_description.value_fn:
             try:
-                return self.entity_description.value_fn(status)
+                return sent(self.entity_description.value_fn(status))
             except AttributeError, TypeError:
                 return None
         return None
