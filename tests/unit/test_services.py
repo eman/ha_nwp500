@@ -1178,6 +1178,46 @@ class TestDemandResponseAndRecirculationServices:
         ):
             await handler(call)
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("service", "data"),
+        [
+            (SERVICE_SET_RECIRCULATION_MODE, {"mode": 1}),
+            (SERVICE_TRIGGER_RECIRCULATION, {}),
+        ],
+    )
+    @pytest.mark.parametrize("supported", [True, False, None])
+    async def test_recirculation_actions_need_the_module(
+        self, mock_hass, mock_device_registry, service, data, supported
+    ):
+        """Refused on a heater that reports no module; else sent.
+
+        Features not yet known (None) are let through: the device judges.
+        """
+        from homeassistant.exceptions import ServiceValidationError
+
+        self.mock_coordinator.async_send_command = AsyncMock(return_value=True)
+        self.mock_coordinator.supports_recirculation = MagicMock(
+            return_value=supported
+        )
+        async_setup_services(mock_hass)
+        handler = next(
+            c[0][2]
+            for c in mock_hass.services.async_register.call_args_list
+            if c[0][1] == service
+        )
+        call = MagicMock(spec=ServiceCall)
+        call.data = {ATTR_DEVICE_ID: "device_123", **data}
+
+        if supported is False:
+            with pytest.raises(ServiceValidationError) as err:
+                await handler(call)
+            assert err.value.translation_key == "no_recirculation_module"
+            self.mock_coordinator.async_send_command.assert_not_called()
+        else:
+            await handler(call)
+            self.mock_coordinator.async_send_command.assert_called_once()
+
 
 class TestTOUWeekBitfieldValidation:
     """Validate the configure_tou_schedule 'week' bitfield bounds.

@@ -38,7 +38,12 @@ from .coordinator import (
     NWP500ConfigEntry,
     NWP500DataUpdateCoordinator,
 )
-from .entity import NWP500Entity
+from .entity import (
+    NWP500Entity,
+    is_recirculation_key,
+    sent,
+    setup_recirculation_entities,
+)
 
 if TYPE_CHECKING:
     from nwp500 import Device  # type: ignore[attr-defined]
@@ -759,10 +764,33 @@ async def async_setup_entry(
     # update neither duplicates one nor misses a device.
     recirculation_sensor_macs: set[str] = set()
 
+    def recirculation_sensors(
+        mac_address: str, device: Device
+    ) -> list[SensorEntity]:
+        """The sensors of a heater with a recirculation module."""
+        return [
+            *(
+                NWP500Sensor(coordinator, mac_address, device, description)
+                for description in SENSOR_DESCRIPTIONS
+                if is_recirculation_key(description.key)
+            ),
+            *(
+                NWP500InstallerDiagnosticsSensor(
+                    coordinator, mac_address, device, description
+                )
+                for description in INSTALLER_DIAGNOSTICS_DESCRIPTIONS
+                if is_recirculation_key(description.key)
+            ),
+        ]
+
     # Add device-specific sensors
     for mac_address, device_data in coordinator.data.items():
         device = device_data["device"]
+        # Recirculation sensors are added below, only where the heater
+        # has the module.
         for description in SENSOR_DESCRIPTIONS:
+            if is_recirculation_key(description.key):
+                continue
             entities.append(
                 NWP500Sensor(coordinator, mac_address, device, description)
             )
@@ -773,7 +801,8 @@ async def async_setup_entry(
         entities.append(
             NWP500TOUScheduleSensor(coordinator, mac_address, device)
         )
-        # Only where the device reports recirculation scheduling: elsewhere
+        # Only where the device reports recirculation scheduling (which
+        # needs the recirculation module): elsewhere
         # the schedule is never asked for, and the sensor would sit unknown
         # forever. The feature flags normally arrive with the device-info
         # reply before the platforms load; a device whose reply was lost
@@ -792,6 +821,7 @@ async def async_setup_entry(
                 coordinator, mac_address, device, description
             )
             for description in INSTALLER_DIAGNOSTICS_DESCRIPTIONS
+            if not is_recirculation_key(description.key)
         )
         # When this heater last answered with its status
         entities.append(
@@ -805,6 +835,16 @@ async def async_setup_entry(
             NWP500DescalingSensor(coordinator, mac_address, device, field)
             for field in ("descaling_start_time", "descaling_end_time")
         )
+
+    entities.extend(
+        setup_recirculation_entities(
+            hass,
+            config_entry,
+            "sensor",
+            recirculation_sensors,
+            async_add_entities,
+        )
+    )
 
     # Add diagnostic telemetry sensors (one per integration, not per device)
     if coordinator.data:
@@ -943,7 +983,7 @@ class NWP500Sensor(NWP500Entity, SensorEntity):  # type: ignore[reportIncompatib
         if not (status := self._status):
             return None
         description = self.entity_description
-        value = getattr(status, description.field, None)
+        value = sent(getattr(status, description.field, None))
         if value is None or description.value_fn is None:
             return value
         return description.value_fn(value)

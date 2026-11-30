@@ -2,17 +2,23 @@
 
 import logging
 import time
+from collections.abc import Callable
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, override
 
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from pydantic import MISSING
 
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, STALE_DATA_THRESHOLD
-from .coordinator import NWP500DataUpdateCoordinator
+from .coordinator import NWP500ConfigEntry, NWP500DataUpdateCoordinator
 
 if TYPE_CHECKING:
     from nwp500 import Device  # type: ignore[attr-defined]
@@ -50,6 +56,95 @@ DEVICE_ATTRIBUTES: Final = frozenset(
         "volume_code",
     }
 )
+
+
+def sent[T](value: T) -> T | None:
+    """A model field's value, or None where the device did not send it.
+
+    nwp500-python leaves an unsent recirculation field as pydantic's
+    MISSING sentinel, which is truthy and no state; to Home Assistant it
+    is unknown, like None.
+    """
+    return None if value is MISSING else value
+
+
+# Every recirculation entity's key starts with this, so a heater without
+# the module can have its leftover registry entries found and removed.
+RECIRCULATION_KEY_PREFIX: Final = "recirculation_"
+
+
+def is_recirculation_key(key: str) -> bool:
+    """Whether an entity description's key is a recirculation entity's."""
+    return key.startswith(RECIRCULATION_KEY_PREFIX)
+
+
+def setup_recirculation_entities[E: Entity](
+    hass: HomeAssistant,
+    config_entry: NWP500ConfigEntry,
+    platform: str,
+    build: Callable[[str, Device], list[E]],
+    async_add_entities: AddEntitiesCallback,
+) -> list[E]:
+    """A platform's recirculation entities, only on heaters with the module.
+
+    Returns the entities of the heaters already known to have the module,
+    for the platform's first batch. A heater whose features arrive after
+    setup gets its entities then, through a coordinator listener. A heater
+    that reports no module gets none, and the platform's registry entries
+    left for it by an earlier version are removed, so they do not linger
+    as "no longer provided". Each heater is decided once per setup.
+    """
+    coordinator = config_entry.runtime_data.coordinator
+    decided: set[str] = set()
+
+    def sweep() -> list[E]:
+        ready: list[E] = []
+        for mac_address, device_data in coordinator.data.items():
+            if mac_address in decided:
+                continue
+            supported = coordinator.supports_recirculation(mac_address)
+            if supported is None:
+                continue
+            decided.add(mac_address)
+            if supported:
+                ready.extend(build(mac_address, device_data["device"]))
+            else:
+                _remove_recirculation_entries(
+                    hass, config_entry, platform, mac_address
+                )
+        return ready
+
+    @callback
+    def add_late() -> None:
+        if late := sweep():
+            async_add_entities(late, True)
+
+    config_entry.async_on_unload(coordinator.async_add_listener(add_late))
+    return sweep()
+
+
+def _remove_recirculation_entries(
+    hass: HomeAssistant,
+    config_entry: NWP500ConfigEntry,
+    platform: str,
+    mac_address: str,
+) -> None:
+    """Remove a heater's recirculation entities of one platform."""
+    prefixes = (
+        f"{mac_address}_{RECIRCULATION_KEY_PREFIX}",
+        f"{mac_address}_diagnostic_{RECIRCULATION_KEY_PREFIX}",
+    )
+    registry = er.async_get(hass)
+    for entry in er.async_entries_for_config_entry(
+        registry, config_entry.entry_id
+    ):
+        if entry.domain == platform and entry.unique_id.startswith(prefixes):
+            _LOGGER.info(
+                "Removing %s: %s reports no recirculation module",
+                entry.entity_id,
+                mac_address,
+            )
+            registry.async_remove(entry.entity_id)
 
 
 class NWP500Entity(CoordinatorEntity[NWP500DataUpdateCoordinator]):
@@ -409,8 +504,8 @@ class NWP500Entity(CoordinatorEntity[NWP500DataUpdateCoordinator]):
                 panel_code = getattr(device_feature, "panel_sw_code", None)
                 wifi_version = getattr(device_feature, "wifi_sw_version", None)
                 wifi_code = getattr(device_feature, "wifi_sw_code", None)
-                recirc_version = getattr(
-                    device_feature, "recirc_sw_version", None
+                recirc_version = sent(
+                    getattr(device_feature, "recirc_sw_version", None)
                 )
 
                 attrs.update(

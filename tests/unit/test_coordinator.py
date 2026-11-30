@@ -3292,10 +3292,37 @@ def test_supports_recirculation_schedule_follows_the_feature_flag(wired):
     assert wired.supports_recirculation_schedule(MAC) is False
 
     features = MagicMock()
+    features.recirculation_use = True
     features.recirc_reservation_use = True
     wired.device_features[MAC] = features
 
     assert wired.supports_recirculation_schedule(MAC) is True
+
+
+def test_supports_recirculation_is_unknown_until_the_features_arrive(wired):
+    assert wired.supports_recirculation(MAC) is None
+
+    features = MagicMock()
+    features.recirculation_use = True
+    wired.device_features[MAC] = features
+    assert wired.supports_recirculation(MAC) is True
+
+    features.recirculation_use = False
+    assert wired.supports_recirculation(MAC) is False
+
+    # A heater that leaves the flag out has no module.
+    wired.device_features[MAC] = object()
+    assert wired.supports_recirculation(MAC) is False
+
+
+def test_no_recirculation_schedule_without_the_module(wired):
+    """A heater can report the scheduling flag with no module to run."""
+    features = MagicMock()
+    features.recirculation_use = False
+    features.recirc_reservation_use = True
+    wired.device_features[MAC] = features
+
+    assert wired.supports_recirculation_schedule(MAC) is False
 
 
 @pytest.mark.asyncio

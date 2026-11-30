@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.1. A heater
+  without a recirculation module leaves the recirculation fields out of
+  its status and features; 9.14.0 failed to read those messages, so
+  nothing populated on such a heater (#304). The integration shows a
+  recirculation value the heater does not send as unknown.
+- **Recirculation entities only on heaters with a recirculation module.**
+  A heater that reports no module no longer gets the recirculation
+  sensors, binary sensors, pump counters or schedule sensor, and the ones
+  an earlier version created are removed. A heater whose features arrive
+  after setup gets them once they do. The set recirculation mode and
+  trigger recirculation actions refuse a heater without the module.
+
 ## [0.22.0] - 2026-11-20
 
 ### Added

@@ -181,6 +181,22 @@ class TestNWP500Entity:
         assert attrs["dhw_temperature"] is None
         assert attrs["error_code"] is None
 
+    def test_an_unsent_recirculation_firmware_is_left_out(
+        self, mock_coordinator: MagicMock, mock_device: MagicMock
+    ):
+        """The library's MISSING is truthy; it must not become a version."""
+        from pydantic import MISSING
+
+        mock_feature = MagicMock()
+        mock_feature.recirc_sw_version = MISSING
+        mock_coordinator.device_features.get.return_value = mock_feature
+
+        entity = NWP500Entity(
+            mock_coordinator, mock_device.device_info.mac_address, mock_device
+        )
+
+        assert "recirc_sw_version" not in entity._device_attributes()
+
     def test_extra_state_attributes_with_features(
         self,
         mock_coordinator: MagicMock,
