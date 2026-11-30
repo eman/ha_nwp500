@@ -207,3 +207,44 @@ def test_an_unsent_field_is_unknown(
     assert pump.is_on is None
     assert sent(MISSING) is None
     assert sent(0) == 0
+
+
+def test_a_heater_without_the_module_parses_and_reads_unknown(
+    mock_coordinator: MagicMock, mock_device: MagicMock
+):
+    """#304: a heater that leaves out every recirc key.
+
+    A real status and feature, with those keys removed, go through the
+    library and the integration's sensors as unknown, not as an error.
+    """
+    import json
+    from pathlib import Path
+
+    from nwp500.models import DeviceFeature, DeviceStatus
+
+    fixtures = Path(__file__).parent.parent / "fixtures" / "simulator"
+
+    def without_recirc(name: str) -> dict:
+        raw = json.loads((fixtures / name).read_text())
+        return {k: v for k, v in raw.items() if not k.startswith("recirc")}
+
+    status = DeviceStatus.model_validate(without_recirc("device_status.json"))
+    feature = DeviceFeature.model_validate(
+        without_recirc("device_feature.json")
+    )
+    feature.model_dump()
+    mock_coordinator.data = {MAC: {"device": mock_device, "status": status}}
+
+    for description in sensor.SENSOR_DESCRIPTIONS:
+        if not is_recirculation_key(description.key):
+            continue
+        entity = sensor.NWP500Sensor(
+            mock_coordinator, MAC, mock_device, description
+        )
+        assert entity.native_value is None, description.key
+    for description in binary_sensor.BINARY_SENSOR_DESCRIPTIONS:
+        if is_recirculation_key(description.key):
+            entity = binary_sensor.NWP500BinarySensor(
+                mock_coordinator, MAC, mock_device, description
+            )
+            assert entity.is_on is None, description.key
