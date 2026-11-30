@@ -23,5 +23,5 @@
     "nwp500-python==9.14.1"
   ],
   "single_config_entry": true,
-  "version": "0.22.0"
+  "version": "0.22.1"
 }
