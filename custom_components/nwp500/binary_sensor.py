@@ -19,7 +19,11 @@ from .coordinator import (
     NWP500ConfigEntry,
     NWP500DataUpdateCoordinator,
 )
-from .entity import NWP500Entity
+from .entity import (
+    NWP500Entity,
+    is_recirculation_key,
+    setup_recirculation_entities,
+)
 
 if TYPE_CHECKING:
     from nwp500 import Device  # type: ignore[attr-defined]
@@ -349,12 +353,36 @@ async def async_setup_entry(
     entities: list[BinarySensorEntity] = []
     for mac_address, device_data in coordinator.data.items():
         device = device_data["device"]
+        # Recirculation binary sensors are added below, only where the
+        # heater has the module.
         for description in BINARY_SENSOR_DESCRIPTIONS:
+            if is_recirculation_key(description.key):
+                continue
             entities.append(
                 NWP500BinarySensor(
                     coordinator, mac_address, device, description
                 )
             )
+
+    def recirculation_binary_sensors(
+        mac_address: str, device: Device
+    ) -> list[BinarySensorEntity]:
+        """The binary sensors of a heater with a recirculation module."""
+        return [
+            NWP500BinarySensor(coordinator, mac_address, device, description)
+            for description in BINARY_SENSOR_DESCRIPTIONS
+            if is_recirculation_key(description.key)
+        ]
+
+    entities.extend(
+        setup_recirculation_entities(
+            hass,
+            config_entry,
+            "binary_sensor",
+            recirculation_binary_sensors,
+            async_add_entities,
+        )
+    )
 
     # The external control feature's binary sensors, when it is on. The
     # import is inside the branch: nothing of the feature loads while it

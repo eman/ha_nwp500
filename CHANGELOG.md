@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Recirculation entities only on heaters with a recirculation module.**
+  A heater that reports no module no longer gets the recirculation
+  sensors, binary sensors, pump counters or schedule sensor, and the ones
+  an earlier version created are removed. A heater whose features arrive
+  after setup gets them once they do.
+
 ## [0.22.0] - 2026-11-20
 
 ### Added

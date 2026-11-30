@@ -1272,13 +1272,29 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             device, "request_recirculation_schedule"
         )
 
+    def supports_recirculation(self, mac_address: str) -> bool | None:
+        """Whether the heater has a recirculation module.
+
+        None until the device-info reply has been received: callers must
+        tell "not known yet" from "no module". A heater without the module
+        reports `recirculation_use` off, or leaves it out.
+        """
+        features = self.device_features.get(mac_address)
+        if features is None:
+            return None
+        return bool(getattr(features, "recirculation_use", False))
+
     def supports_recirculation_schedule(self, mac_address: str) -> bool:
         """Whether the device reports the recirculation scheduling feature.
 
-        False until the device-info reply has been received, so callers
-        that run before it -- entity creation, the first refresh -- must
-        expect to be told no on a device that does support it.
+        Only on a heater with a recirculation module: one without it can
+        still report the scheduling flag. False until the device-info
+        reply has been received, so callers that run before it -- entity
+        creation, the first refresh -- must expect to be told no on a
+        device that does support it.
         """
+        if not self.supports_recirculation(mac_address):
+            return False
         features = self.device_features.get(mac_address)
         return bool(getattr(features, "recirc_reservation_use", False))
 
