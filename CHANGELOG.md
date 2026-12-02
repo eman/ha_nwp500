@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.2, which
+  changes the hot water simulator only. A Power Off reservation entry or
+  a Power Off mode write now turns the heater off partway through a
+  walk, and the next entry or mode write turns it back on. Replays read
+  Standby as Power Off, and keep a setting's first change even when it
+  is more than 30 days old. A start more than 6.3 °F over the setpoint
+  is marked `lower_trigger_held_uncertain`. The simulator's reasons show
+  the new `powered_on_by_entry` and `powered_on_by_write`.
+
 ## [0.22.1] - 2026-11-30
 
 ### Changed
