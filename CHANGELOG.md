@@ -13,6 +13,12 @@
   is marked `lower_trigger_held_uncertain`. The simulator's reasons show
   the new `powered_on_by_entry` and `powered_on_by_write`.
 
+### Fixed
+
+- **No deprecation warnings on Home Assistant 2026.12.** The integration
+  uses Home Assistant's new `Undefined` sentinel in place of the
+  deprecated `UNDEFINED` and `UndefinedType`.
+
 ## [0.22.1] - 2026-11-30
 
 ### Changed

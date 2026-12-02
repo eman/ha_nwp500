@@ -6,8 +6,7 @@ import time
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-from homeassistant.helpers.typing import UNDEFINED
-
+from custom_components.nwp500 import entity as entity_module
 from custom_components.nwp500.const import STALE_DATA_THRESHOLD
 from custom_components.nwp500.entity import NWP500Entity
 
@@ -501,7 +500,7 @@ def test_features_arriving_later_update_the_registry_device(
     assert args == ("dev1",)
     assert kwargs["serial_number"] == "SN1"
     assert kwargs["sw_version"] == "1.2"
-    assert kwargs["hw_version"] is UNDEFINED
+    assert kwargs["hw_version"] is entity_module.Undefined
 
 
 def test_only_the_water_heater_carries_the_device_attributes(

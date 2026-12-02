@@ -13,7 +13,6 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pydantic import MISSING
 
@@ -21,7 +20,18 @@ from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, STALE_DATA_THRESHOLD
 from .coordinator import NWP500ConfigEntry, NWP500DataUpdateCoordinator
 
 if TYPE_CHECKING:
+    from homeassistant.helpers.typing import Undefined
+
     from nwp500 import Device  # type: ignore[attr-defined]
+else:
+    # Home Assistant 2026.12 renamed the UNDEFINED sentinel Undefined and
+    # deprecated the old name; earlier versions have only UNDEFINED.
+    try:
+        from homeassistant.helpers.typing import Undefined
+    except ImportError:
+        from homeassistant.helpers.typing import (  # noqa: N811
+            UNDEFINED as Undefined,
+        )
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -209,11 +219,11 @@ class NWP500Entity(CoordinatorEntity[NWP500DataUpdateCoordinator]):
             return
         dr.async_get(self.hass).async_update_device(
             device.id,
-            sw_version=info.get("sw_version") or UNDEFINED,
-            hw_version=info.get("hw_version") or UNDEFINED,
-            serial_number=info.get("serial_number") or UNDEFINED,
-            model=info.get("model") or UNDEFINED,
-            model_id=info.get("model_id") or UNDEFINED,
+            sw_version=info.get("sw_version") or Undefined,
+            hw_version=info.get("hw_version") or Undefined,
+            serial_number=info.get("serial_number") or Undefined,
+            model=info.get("model") or Undefined,
+            model_id=info.get("model_id") or Undefined,
         )
 
     @override
