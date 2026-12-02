@@ -921,7 +921,7 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except ImportError as err:
             _LOGGER.error(
                 "nwp500-python library not installed. Please install: "
-                'uv pip install "nwp500-python==9.14.1"'
+                'uv pip install "nwp500-python==9.14.2"'
             )
             raise UpdateFailed(
                 f"nwp500-python library not available: {err}"

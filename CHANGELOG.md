@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.2, which
+  changes the hot water simulator only. A Power Off reservation entry or
+  a Power Off mode write now turns the heater off partway through a
+  walk, and the next entry or mode write turns it back on. Replays read
+  Standby as Power Off, and keep a setting's first change even when it
+  is more than 30 days old. A start more than 6.3 °F over the setpoint
+  is marked `lower_trigger_held_uncertain`. New reasons:
+  `powered_on_by_write` and `power_off_in_window_unobserved`. In the
+  simulate action, a plan's Power Off segment powers the heater off and
+  keeps the heater's setpoint, as its reservation entry does, rather
+  than the segment's.
+
+### Fixed
+
+- **No deprecation warnings on Home Assistant 2026.12.** The integration
+  uses Home Assistant's new `Undefined` sentinel in place of the
+  deprecated `UNDEFINED` and `UndefinedType`.
+
 ## [0.22.1] - 2026-11-30
 
 ### Changed

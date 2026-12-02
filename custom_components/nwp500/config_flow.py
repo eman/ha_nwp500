@@ -26,7 +26,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import (
     CONF_CONTROL_ENABLED,
@@ -1097,7 +1096,7 @@ class ConfigFlow(  # type: ignore[call-arg,unused-ignore]
         entry: config_entries.ConfigEntry,
         *,
         reason: str,
-        title: str | UndefinedType = UNDEFINED,
+        title: str | None = None,
         data: Mapping[str, Any],
     ) -> config_entries.ConfigFlowResult:
         """Store the new credentials and reload the entry once.
@@ -1108,9 +1107,14 @@ class ConfigFlow(  # type: ignore[call-arg,unused-ignore]
         Reloading on top of the listener reloads twice, which Home
         Assistant reports and stops allowing in 2026.12.
         """
-        changed = self.hass.config_entries.async_update_entry(
-            entry, title=title, data=data
-        )
+        if title is None:
+            changed = self.hass.config_entries.async_update_entry(
+                entry, data=data
+            )
+        else:
+            changed = self.hass.config_entries.async_update_entry(
+                entry, title=title, data=data
+            )
         if not changed or not entry.update_listeners:
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return self.async_abort(reason=reason)
@@ -1337,7 +1341,7 @@ async def validate_input(
     if not nwp500_available:
         _LOGGER.error(
             "nwp500-python library not installed. Please install with: "
-            'uv pip install "nwp500-python==9.14.1"'
+            'uv pip install "nwp500-python==9.14.2"'
         )
         raise CannotConnect("nwp500-python library not available")
 

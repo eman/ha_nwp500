@@ -512,6 +512,31 @@ async def test_a_plan_is_walked_as_its_segments_writes(
     assert any(abs(value - 130.0) < 0.5 for value in setpoints)
 
 
+async def test_a_plans_power_off_keeps_the_heaters_setpoint(
+    hass: HomeAssistant, runner: SimulatorRunner
+):
+    """A Power Off entry powers off; the heater keeps its own setpoint."""
+    document = await snapshot(hass, runner)
+    start = datetime.fromisoformat(document["scenario"]["start"])
+    plan = _plan(start)
+    plan["segments"][1].update(mode="power_off", setpoint_f=110)
+
+    response = await service.async_simulate(
+        hass,
+        runner,
+        scenario=document,
+        use_heater=False,
+        plan=plan,
+    )
+
+    result = response["result"]
+    (off,) = [w for w in result["mode_writes"] if w["mode"] == "power_off"]
+    assert off["serves"] == "later"
+    # No setpoint write for it: the heater ends off at the plan's 130 °F.
+    assert not any(abs(w["setpoint_f"] - 110.0) < 0.5 for w in result["writes"])
+    assert abs(result["end_settings"]["setpoint_f"] - 130.0) < 0.5
+
+
 async def test_a_plans_commands_are_all_walked(
     hass: HomeAssistant, runner: SimulatorRunner
 ):
