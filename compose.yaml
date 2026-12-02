@@ -8,3 +8,8 @@ services:
     ports:
       - "8123:8123"
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
