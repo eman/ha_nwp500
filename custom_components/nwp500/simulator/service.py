@@ -20,7 +20,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
 from itertools import pairwise
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.const import UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -61,6 +61,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .runner import SimulatorRunner
+
+# A plan's Power Off mode, whose entry keeps the heater's setpoint.
+_POWER_OFF: Final = "power_off"
 
 # A plan's commands as the scenario takes them; `tou` is its own field.
 _COMMANDS: dict[str, type[BaseModel]] = {
@@ -149,12 +152,18 @@ def _with_plan(inputs: Inputs, plan: Plan) -> Inputs:
 
     The plan's commands apply at the start, as the adapter sends them on
     adoption; the result's reasons say which the library does not model.
+    A Power Off segment writes no setpoint: its entry powers the heater
+    off and the heater keeps its own setpoint, not the entry's.
     """
     scenario = inputs.scenario
     writes = tuple(
         Write(
             at=at,
-            setpoint_f=HalfCelsius(segment.setpoint_raw).to_fahrenheit(),
+            setpoint_f=(
+                None
+                if segment.mode == _POWER_OFF
+                else HalfCelsius(segment.setpoint_raw).to_fahrenheit()
+            ),
             mode=MODE_TO_DHW_ID[segment.mode],
             id=segment.id,
         )

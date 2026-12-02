@@ -487,8 +487,10 @@ response_variable: snapshot
     Each has `at` (when, within the walk), and `temperature` (in Home
     Assistant's unit, 104.9-149.9 °F or 40.5-65.5 °C), `mode`
     (`heat_pump`, `electric`, `energy_saver`, `high_demand`, `vacation` or
-    `power_off`), or both. The library doesn't model a change into
-    Vacation or Power Off: it leaves that write out and its `reasons` say
+    `power_off`), or both. A `power_off` write powers the heater off
+    partway through the walk, and a later mode write turns it back on
+    (`powered_on_by_write` among the `reasons`). The library doesn't model
+    a change into Vacation: it leaves that write out and its `reasons` say
     `write_mode_not_modelled`.
   - `plan`: an [external control](external-control.md) plan document
     (protocol 1), in place of `writes`; the two can't be given together.
@@ -500,6 +502,8 @@ response_variable: snapshot
     first minute at least 2 minutes away (its near-term entry); a segment
     starting within those 2 minutes at the first minute at least 2 minutes
     after external control wakes for its start, a second after it; each later one at its start, truncated to the minute.
+    A `power_off` segment writes only its mode: its entry powers the
+    heater off, and the heater keeps its own setpoint, not the segment's.
     A near-term entry is left out when the next change of state starts by
     then, as external control leaves it out. Segments after the walk's end
     are left out. The walk doesn't model the entry budget, which only
