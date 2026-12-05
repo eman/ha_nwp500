@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.3, which
+  changes the hot water simulator only. Powering on into Heat Pump now
+  starts the compressor when the lower zone is 3.6 °F or more below the
+  setpoint, whatever the upper zone reads; a lower zone 2.0 to 3.6 °F
+  below is marked `write_start_uncertain`.
+
 ## [0.22.2] - 2026-12-02
 
 ### Changed
