@@ -38,7 +38,8 @@ class LedgerRecord(TypedDict):
     #: The one-time sweep after an upgrade is still to run.
     sweep: bool
     #: Entries of writes never confirmed that may still land, with the
-    #: time until which they are the feature's (`until`, ISO 8601).
+    #: time until which they are the feature's (`until`, ISO 8601) and the
+    #: hashes of the lists those writes sent (`hashes`).
     late: NotRequired[list[dict[str, Any]]]
     #: Entries taken for a person's deletions, as `OwnedEntry` documents.
     deleted: NotRequired[list[dict[str, Any]]]

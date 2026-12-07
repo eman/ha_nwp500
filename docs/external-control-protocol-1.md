@@ -463,9 +463,17 @@ An accepted new plan applies from its receipt, in one write:
   the plan wants removed (an earlier plan's) is not reported.
 - **A deleted entry seen again.** If an entry reported deleted is on the
   heater again as it was sent (the read that lacked it was out of date, or
-  a person switched it off and on again, or added it back), it is the
-  feature's again: the report is withdrawn, and its segment is no longer
-  `removed` unless another of its entries is still reported.
+  a person switched it off and on again, or added it back) before the
+  feature's next confirmed write, and the plan in force still wants it, it
+  is the feature's again: the report is withdrawn, and its segment is no
+  longer `removed` unless another of its entries is still reported. One the
+  plan in force no longer wants (a new plan came in between) is removed as
+  an orphan (section 6.4). Seen again only after a confirmed write, it is a
+  person's entry, as any added entry.
+- **A list the feature sent.** A list that is exactly one of the feature's
+  writes never confirmed, landing late (section 6.4), is not a person's
+  change: nothing is reported, and the next write programs the plan in
+  force again.
 - **An added entry** is not the feature's: it is kept, counts against the
   budget, and fires as set. It appears in the program's `entries` as
   `foreign` from the first read of the list that holds it. An added entry

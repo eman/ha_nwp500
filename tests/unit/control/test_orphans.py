@@ -21,7 +21,11 @@ from homeassistant.util import dt as dt_util
 from jsonschema import Draft202012Validator
 
 from custom_components.nwp500.control.engine import WRITE_CLEANUP, Planner
-from custom_components.nwp500.control.entries import KIND_PLAN, OwnedEntry
+from custom_components.nwp500.control.entries import (
+    KIND_NEAR_TERM,
+    KIND_PLAN,
+    OwnedEntry,
+)
 from custom_components.nwp500.control.intent import parse_plan
 from custom_components.nwp500.control.sensor import ControlLastWriteSensor
 from custom_components.nwp500.control.store import storage_key
@@ -224,6 +228,46 @@ class TestADeletionThatWasNot:
         assert later in control.planner.owned
         assert control.planner.removed_segments == set()
 
+    @pytest.mark.asyncio
+    async def test_an_old_plans_entry_seen_again_is_removed(
+        self, hass, live_factory, now
+    ):
+        _publish(hass, _two_segments(now))
+        heater, control = await live_factory()
+        near = next(
+            e for e in control.planner.owned if e.kind == KIND_NEAR_TERM
+        )
+        # A late reply lacking the plan's entries, as a new plan arrives
+        # whose segment in force is the heater's state: it needs no
+        # near-term entry.
+        heater.coordinator.reservation_schedules[MAC] = copy.deepcopy(
+            OWNER_LIST
+        )
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+        _publish(
+            hass,
+            make_document(
+                now,
+                [
+                    segment(
+                        now, "now2", -5, mode="energy_saver", setpoint_f=139.1
+                    ),
+                    segment(now, "later2", 200, setpoint_f=125),
+                ],
+                intent_id="i-2",
+                issued_at=now + timedelta(minutes=2),
+            ),
+        )
+        await hass.async_block_till_done()
+        await heater.async_read()
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        assert near.as_entry() not in heater.schedule["reservation"]
+        assert near not in control.planner.extra
+        assert _foreign(control) == [OWNER_ENTRY]
+
 
 class TestALateLanding:
     """A write never confirmed lands after a later one was confirmed."""
@@ -241,6 +285,7 @@ class TestALateLanding:
         _publish(hass, _plan(now, 3, 300, 120))
         await hass.async_block_till_done()
         assert not control.planner.unconfirmed
+        wanted = [e.as_entry() for e in control.planner.owned]
         stray = [
             e
             for e in lost["reservation"]
@@ -256,13 +301,19 @@ class TestALateLanding:
         assert _foreign(control) == [OWNER_ENTRY]
         for entry in stray:
             assert entry not in heater.schedule["reservation"]
+        # The landing was not a person's change: the plan in force is
+        # programmed again in full.
+        for entry in wanted:
+            assert entry in heater.schedule["reservation"]
+        assert control.planner.removed_segments == set()
+        assert not control.planner.reports
 
     def test_they_stay_the_features_for_a_day(self):
         planner = planner_with(shadow=False)
         stray = OwnedEntry(
             KIND_PLAN, "gone", minutes(30), "heat_pump", 122
         ).as_entry()
-        planner.late.append((minutes(60), [stray]))
+        planner.late.append((minutes(60), [stray], []))
         on_device = obs(reservations=(stray,))
         assert planner.others(on_device) == []
         planner.step(minutes(61), obs(reservations=()))
@@ -545,7 +596,7 @@ class TestLedger:
             [segment(NOW, "a", 60, mode="heat_pump", setpoint_f=130)]
         )
         planner.sweep_due = True
-        planner.late.append((minutes(90), [FOREIGN_ENTRY]))
+        planner.late.append((minutes(90), [FOREIGN_ENTRY], ["hash"]))
         planner.deleted.append(planner.owned[0])
         copy_ = Planner(planner.capabilities, TZ, shadow=False)
         copy_.load_ledger(planner.ledger_document())

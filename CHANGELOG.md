@@ -17,9 +17,10 @@
   next write; the last write entity lists such entries in its new
   `orphans` attribute. Entries anything else wrote are still kept.
 - **An entry reported deleted that is on the heater again is the
-  feature's again.** An out-of-date read, or a person switching the entry
-  off and on, no longer leaves its segment `removed`: the report is
-  withdrawn.
+  feature's again,** if the plan in force still wants it. An out-of-date
+  read, or a person switching the entry off and on, no longer leaves its
+  segment `removed`: the report is withdrawn. A write that lands late is
+  no longer taken for a person's deletions.
 - **Entries already orphaned are removed once, on upgrading.** On a heater
   external control has written to, the first live read of the list after
   upgrading takes every entry it does not track that has the form all of

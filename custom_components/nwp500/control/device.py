@@ -283,7 +283,7 @@ class DeviceControl:
         if stored is not None:
             try:
                 self.planner.load_ledger(stored)
-            except AttributeError, TypeError, ValueError:
+            except AttributeError, KeyError, TypeError, ValueError:
                 _LOGGER.warning(
                     "Unreadable stored ledger for %s; sweeping the list once",
                     self.mac_address,
