@@ -35,6 +35,9 @@ class LedgerRecord(TypedDict):
 
     #: Raw device entries the feature sent and has not seen removed.
     entries: list[dict[str, int]]
+    #: The feature's entries of the last confirmed write. Absent when
+    #: stored by an earlier build of the ledger: `entries` stands in.
+    confirmed: NotRequired[list[dict[str, int]]]
     #: The one-time sweep after an upgrade is still to run.
     sweep: bool
     #: Entries of writes never confirmed that may still land, with the

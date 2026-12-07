@@ -308,6 +308,10 @@ class Planner:
         # (#312). Kept apart from the rest of the state, so an entry the
         # planner loses track of is still recognised as the feature's.
         self.ledger: list[dict[str, int]] = []
+        # The feature's entries of the last confirmed write: the heater held
+        # exactly these then. The ledger also holds those of writes sent
+        # since, not yet confirmed.
+        self.confirmed: list[dict[str, int]] = []
         # Entries of writes sent and never confirmed, once a later write was
         # confirmed: such a write may still land (a queued or redelivered
         # message). They stay the feature's until the time each names; the
@@ -404,6 +408,7 @@ class Planner:
         """The ledger, stored apart from `as_document`."""
         return {
             "entries": [dict(e) for e in self.ledger],
+            "confirmed": [dict(e) for e in self.confirmed],
             "sweep": self.sweep_due,
             "late": [
                 {
@@ -423,6 +428,7 @@ class Planner:
             return [{k: int(v) for k, v in e.items()} for e in entries or []]
 
         self.ledger = raw(document.get("entries"))
+        self.confirmed = raw(document.get("confirmed", document.get("entries")))
         self.sweep_due = bool(document.get("sweep", False))
         self.late = [
             (
@@ -739,6 +745,7 @@ class Planner:
                 self.late.append((until, late, hashes))
             self.unconfirmed = []
             self.ledger = [e.as_entry() for e in write.result]
+            self.confirmed = list(self.ledger)
             # A deletion the write confirmed: the entry is off the heater.
             self.deleted = [
                 e for e in self.deleted if e.as_entry() in self._ledgered()
@@ -975,8 +982,9 @@ class Planner:
         """Whether the list is one of the late writes, landed.
 
         Its hash is one of theirs, and the feature's entries on it are not
-        those of the last confirmed write: a list that is the confirmed one
-        is no landing, whichever earlier write sent the same list.
+        those of the last confirmed write (`confirmed`; the ledger may also
+        hold a write sent since): a list that is the confirmed one is no
+        landing, whichever earlier write sent the same list.
         """
         if observed.schedule is None:
             return False
@@ -987,8 +995,8 @@ class Planner:
             on_device, multiset_minus(on_device, self._ledgered())
         )
         return bool(
-            multiset_minus(held, self.ledger)
-            or multiset_minus(self.ledger, held)
+            multiset_minus(held, self.confirmed)
+            or multiset_minus(self.confirmed, held)
         )
 
     def _readopt(

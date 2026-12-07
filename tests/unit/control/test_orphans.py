@@ -401,9 +401,10 @@ class TestALateLanding:
         assert control.planner.removed_segments == set()
         assert not control.planner.reports
 
+    @pytest.mark.parametrize("pending", [False, True])
     @pytest.mark.asyncio
     async def test_a_plan_back_on_a_lost_list_is_no_landing(
-        self, hass, live_factory, now
+        self, hass, live_factory, now, pending
     ):
         heater, control = await live_factory()
         both = [
@@ -442,6 +443,31 @@ class TestALateLanding:
             map(str, lost["reservation"])
         )
         later2 = next(e for e in control.planner.owned if e.serves == "later2")
+        if pending:
+            # A further write is sent and lost: the ledger holds its
+            # entries too, though the heater holds the confirmed list.
+            heater.lose = 1
+            _publish(
+                hass,
+                make_document(
+                    now,
+                    [
+                        *both,
+                        segment(
+                            now,
+                            "later3",
+                            400,
+                            mode="heat_pump",
+                            setpoint_f=120,
+                        ),
+                    ],
+                    intent_id="i-4",
+                    issued_at=now + timedelta(minutes=4),
+                ),
+            )
+            await hass.async_block_till_done()
+            assert control.planner.unconfirmed
+            heater.lose = 1
 
         stale = copy.deepcopy(heater.schedule)
         stale["reservation"] = [
@@ -752,6 +778,7 @@ class TestLedger:
         copy_ = Planner(planner.capabilities, TZ, shadow=False)
         copy_.load_ledger(planner.ledger_document())
         assert copy_.ledger == planner.ledger
+        assert copy_.confirmed == planner.confirmed != []
         assert copy_.sweep_due is True
         assert copy_.late == planner.late
         assert copy_.deleted == planner.deleted
