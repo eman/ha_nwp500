@@ -213,9 +213,9 @@ class DeviceControl:
                 if self.store.took_over(self.mac_address):
                     _LOGGER.error(
                         "Unreadable stored control state for %s while the "
-                        "heater may hold the feature's entries. Those it can "
-                        "no longer recognise are kept as not its own; check "
-                        "the reservation list",
+                        "heater may hold the feature's entries. Its ledger "
+                        "still names them: those the plan does not want are "
+                        "removed at the next write",
                         self.mac_address,
                     )
                 else:
@@ -229,6 +229,7 @@ class DeviceControl:
                     shadow=not self.writes,
                     explain_window=self.planner.explain_window,
                 )
+        self._load_ledger()
         try:
             self.commands.load_document(
                 self.store.stored_commands(self.mac_address)
@@ -267,6 +268,32 @@ class DeviceControl:
             self.coordinator.async_add_listener(self._on_coordinator_update)
         )
         await self._async_evaluate(now)
+
+    def _load_ledger(self) -> None:
+        """Restore the record of every entry the feature has sent (#312).
+
+        It is stored apart from the planner's state, so it survives that
+        state not loading. A store without one is from an earlier version:
+        the ledger is rebuilt from the planner's records, and on a heater
+        the feature took over, the first live read of the list sweeps the
+        entries in the feature's form it can no longer place (reference
+        section 6.10).
+        """
+        stored = self.store.stored_ledger(self.mac_address)
+        if stored is not None:
+            try:
+                self.planner.load_ledger(stored)
+            except AttributeError, KeyError, TypeError, ValueError:
+                _LOGGER.warning(
+                    "Unreadable stored ledger for %s; sweeping the list once",
+                    self.mac_address,
+                )
+                self.planner.ledger = []
+                self.planner.sweep_due = self.holds_device
+            return
+        if self.holds_device:
+            self.planner.seed_ledger()
+            self.planner.sweep_due = True
 
     async def async_stop(self) -> None:
         """Stop listening. Writes nothing (spec section 6.4).
@@ -678,6 +705,9 @@ class DeviceControl:
     async def _async_persist(self) -> None:
         await self.store.async_set_engine(
             self.mac_address, self.planner.as_document()
+        )
+        await self.store.async_set_ledger(
+            self.mac_address, self.planner.ledger_document()
         )
         await self.store.async_set_commands(
             self.mac_address, self.commands.as_document()

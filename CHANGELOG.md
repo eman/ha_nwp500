@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **External control no longer keeps its own lost entries as foreign
+  (#312).** The feature knew which reservation entries were its own only
+  from its working state, which drops an entry when a single read of the
+  list lacks it (a late reply, a restart, a stored state that cannot be
+  read). An entry dropped that way while still on the heater was then
+  kept as `foreign`, as a person's would be, and fired every week. The
+  feature now keeps a ledger of the entries it sends, stored apart and
+  across restarts; a write never confirmed keeps its entries there for a
+  day after a later write is confirmed, in case it still lands. An entry
+  the ledger names that the feature no longer tracks is removed at the
+  next write; the last write entity lists such entries in its new
+  `orphans` attribute. Entries anything else wrote are still kept.
+- **An entry reported deleted that is on the heater again is the
+  feature's again,** if the plan in force still wants it. An out-of-date
+  read, or a person switching the entry off and on, no longer leaves its
+  segment `removed`: the report is withdrawn. A write that lands late is
+  no longer taken for a person's deletions.
+- **Entries already orphaned are removed once, on upgrading.** On a heater
+  external control has written to, the first live read of the list after
+  upgrading takes every entry it does not track that has the form all of
+  its entries have (switched on, one weekday, a mode a plan can set) for
+  one of its own, and removes it, logging each as a warning. A person's
+  entry in that form is removed with them, whenever it was added; entries
+  naming several weekdays, or switched off, are kept.
+
 ### Changed
 
 - **Library Dependency: nwp500-python**: Upgraded to 9.14.3, which

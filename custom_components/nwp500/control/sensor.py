@@ -218,13 +218,16 @@ class ControlLastWriteSensor(NWP500ControlEntity, SensorEntity):  # type: ignore
             "removed": [e.as_attributes() for e in write.removed],
             "added_count": len(write.added),
             "removed_count": len(write.removed),
+            # Entries of the feature's it had lost track of, removed by the
+            # write, as the heater held them (#312).
+            "orphans": [dict(e) for e in write.orphans],
             "truncated": False,
             "confirmed": document["confirmed"],
             "simulated": document["simulated"],
         }
         # Too large, the recorder would keep none of them: the lists go,
-        # `removed` first, and the counts stay (section 4.2).
-        for key in ("removed", "added"):
+        # `orphans` first, then `removed`, and the counts stay (section 4.2).
+        for key in ("orphans", "removed", "added"):
             if len(json_bytes(attributes)) <= ATTRIBUTE_BUDGET:
                 break
             attributes[key] = None

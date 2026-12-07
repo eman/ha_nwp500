@@ -2,12 +2,14 @@
 
 Per device: the last accepted plan, so a restart with the intent source
 unavailable does not lose it (spec section 2.1); the planner's state, which
-includes the entries the feature owns; what became of each device command,
-so a restart does not apply one again; and whether the feature has written
-the heater's list.
+includes the entries the feature owns; the ledger of every entry it has
+sent to the heater, kept apart so that a planner state that does not load
+leaves it (#312); what became of each device command, so a restart does not
+apply one again; and whether the feature has written the heater's list.
 """
 
-from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
 
 from homeassistant.helpers.storage import Store
 
@@ -28,6 +30,24 @@ class StoredIntent(TypedDict):
     source: str | None
 
 
+class LedgerRecord(TypedDict):
+    """The planner's `ledger_document`."""
+
+    #: Raw device entries the feature sent and has not seen removed.
+    entries: list[dict[str, int]]
+    #: The feature's entries of the last confirmed write. Absent when
+    #: stored by an earlier build of the ledger: `entries` stands in.
+    confirmed: NotRequired[list[dict[str, int]]]
+    #: The one-time sweep after an upgrade is still to run.
+    sweep: bool
+    #: Entries of writes never confirmed that may still land, with the
+    #: time until which they are the feature's (`until`, ISO 8601) and the
+    #: hashes of the lists those writes sent (`hashes`).
+    late: NotRequired[list[dict[str, Any]]]
+    #: Entries taken for a person's deletions, as `OwnedEntry` documents.
+    deleted: NotRequired[list[dict[str, Any]]]
+
+
 class DeviceRecord(TypedDict):
     """What the file keeps for one heater; each part once it is set."""
 
@@ -36,6 +56,7 @@ class DeviceRecord(TypedDict):
     engine: NotRequired[dict[str, Any]]
     #: The command runner's document, by command id.
     commands: NotRequired[dict[str, Any]]
+    ledger: NotRequired[LedgerRecord]
     took_over: NotRequired[bool]
 
 
@@ -107,6 +128,23 @@ class ControlStore:
         if self._device(mac_address).get("engine") == document:
             return
         self._device(mac_address)["engine"] = document
+        await self._store.async_save(self._data)
+
+    def stored_ledger(self, mac_address: str) -> dict[str, Any] | None:
+        """The ledger of the feature's entries, or None if none is stored.
+
+        None after an upgrade from a version that kept none.
+        """
+        record = self._device(mac_address).get("ledger")
+        return dict(record) if record is not None else None
+
+    async def async_set_ledger(
+        self, mac_address: str, document: Mapping[str, Any]
+    ) -> None:
+        """Remember the ledger (a `LedgerRecord`), if it changed."""
+        if self._device(mac_address).get("ledger") == document:
+            return
+        self._device(mac_address)["ledger"] = cast(LedgerRecord, dict(document))
         await self._store.async_save(self._data)
 
     def stored_commands(self, mac_address: str) -> dict[str, Any]:

@@ -4,6 +4,10 @@ A device entry is a single moment: at its weekday and minute it sets a mode
 and a setpoint once. It repeats every week on the weekdays its bitfield
 names. The feature's entries each name one weekday, the one of the date
 they are meant for (spec section 5.2).
+
+Raw device entries are compared as multisets: two identical entries on the
+heater are two entries, and only as many of them as the feature sent are
+its own.
 """
 
 from collections.abc import Iterable, Mapping
@@ -125,6 +129,43 @@ class OwnedEntry:
 def entry_slot(entry: Mapping[str, int]) -> tuple[int, int, int]:
     """The slot of a raw device entry. Its weekday bits may be several."""
     return (int(entry["week"]), int(entry["hour"]), int(entry["min"]))
+
+
+def in_feature_form(entry: Mapping[str, int]) -> bool:
+    """Whether a device entry has the form every entry of the feature's has.
+
+    Switched on, naming one weekday, and setting a mode a reservation entry
+    of the feature's can set. People's entries can have it too: only the
+    one-time sweep after an upgrade relies on it (reference section 6.10).
+    """
+    return (
+        int(entry.get("enable", 0)) == DEVICE_BOOL_ON
+        and int(entry.get("week", 0)) in _WEEK_BITS
+        and int(entry.get("mode", 0)) in RESERVATION_MODE_IDS.values()
+    )
+
+
+def multiset_minus(
+    entries: Iterable[Mapping[str, int]], taken: Iterable[Mapping[str, int]]
+) -> list[dict[str, int]]:
+    """`entries` less one copy of each of `taken`, in order."""
+    remaining = [dict(e) for e in taken]
+    result: list[dict[str, int]] = []
+    for entry in entries:
+        raw = dict(entry)
+        if raw in remaining:
+            remaining.remove(raw)
+            continue
+        result.append(raw)
+    return result
+
+
+def multiset_union(
+    a: Iterable[Mapping[str, int]], b: Iterable[Mapping[str, int]]
+) -> list[dict[str, int]]:
+    """Each entry as many times as the larger of its counts in `a` and `b`."""
+    result = [dict(e) for e in a]
+    return result + multiset_minus(b, result)
 
 
 def slots_collide(a: tuple[int, int, int], b: tuple[int, int, int]) -> bool:
