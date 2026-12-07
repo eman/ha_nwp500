@@ -718,22 +718,23 @@ class Planner:
             self.took_over = True
             # Writes sent before this one and never confirmed may still
             # land: entries of theirs this write lacks stay the feature's
-            # for a while. A write holding no such entry (this one, or one
-            # that sent the same list) could land to no effect, and its
-            # hash would match the list just confirmed: it is left out.
+            # for a while, and their lists' hashes tell a landing. One with
+            # exactly this write's entries (this write itself, or a retry
+            # of the same list) changes nothing by landing: it is left out.
+            # Even so, `_landed` takes no list for a landing that holds
+            # exactly the entries of the last confirmed write.
             confirmed_entries = [e.as_entry() for e in write.result]
             late: list[dict[str, int]] = []
             hashes: list[str] = []
             for earlier, earlier_hash in self.unconfirmed:
-                extra = multiset_minus(
-                    [e.as_entry() for e in earlier.result], confirmed_entries
-                )
-                if not extra:
+                entries = [e.as_entry() for e in earlier.result]
+                extra = multiset_minus(entries, confirmed_entries)
+                if not extra and not multiset_minus(confirmed_entries, entries):
                     continue
                 late = multiset_union(late, extra)
                 if earlier_hash is not None:
                     hashes.append(earlier_hash)
-            if late:
+            if late or hashes:
                 until = (confirmed_at or write.at) + LATE_LANDING
                 self.late.append((until, late, hashes))
             self.unconfirmed = []
@@ -923,10 +924,7 @@ class Planner:
             # In shadow nothing of the feature's is on the device.
             return
         on_device = [dict(e) for e in observed.reservations]
-        if observed.schedule is not None and any(
-            schedule_hash(observed.schedule) in hashes
-            for _until, _entries, hashes in self.late
-        ):
+        if self._landed(observed, on_device):
             # A write sent before the last confirmed one has landed: the
             # list is one the feature sent, not a person's change. Entries
             # it lacks are dropped unreported, and written again as wanted.
@@ -970,6 +968,28 @@ class Planner:
             self.extra = [e for e in self.extra if e != owned_entry]
             if owned_entry.as_entry() in self._ledgered():
                 self.deleted.append(owned_entry)
+
+    def _landed(
+        self, observed: Observed, on_device: list[dict[str, int]]
+    ) -> bool:
+        """Whether the list is one of the late writes, landed.
+
+        Its hash is one of theirs, and the feature's entries on it are not
+        those of the last confirmed write: a list that is the confirmed one
+        is no landing, whichever earlier write sent the same list.
+        """
+        if observed.schedule is None:
+            return False
+        device_hash = schedule_hash(observed.schedule)
+        if not any(device_hash in hashes for _u, _e, hashes in self.late):
+            return False
+        held = multiset_minus(
+            on_device, multiset_minus(on_device, self._ledgered())
+        )
+        return bool(
+            multiset_minus(held, self.ledger)
+            or multiset_minus(self.ledger, held)
+        )
 
     def _readopt(
         self,

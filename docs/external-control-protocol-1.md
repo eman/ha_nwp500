@@ -382,9 +382,9 @@ turned it off keeps it off, and no entry fires.
 - **Its own entries.** The feature keeps a ledger of the entries it sends
   to the heater, recorded before each write is sent. A confirmed write
   leaves in the ledger exactly the entries of that write, since the heater
-  then holds no other entry of the feature's; the entries of writes sent
-  before it and never confirmed that it lacks stay in the ledger for a day
-  more, as such a write may still land. The ledger is stored apart from the rest of the
+  then holds no other entry of the feature's. Of writes sent before it and
+  never confirmed, the entries it lacks stay in the ledger for a day more,
+  as such a write may still land. The ledger is stored apart from the rest of the
   feature's state and kept across restarts. An entry on the heater that the
   ledger names is the feature's, whether or not the feature still tracks
   it. One it no longer tracks (an orphan: an earlier plan's entry whose
@@ -473,7 +473,8 @@ An accepted new plan applies from its receipt, in one write:
 - **A list the feature sent.** A list that is exactly one of the feature's
   writes never confirmed, landing late (section 6.4), is not a person's
   change: nothing is reported, and the next write programs the plan in
-  force again.
+  force again. A list holding exactly the feature's entries of its last
+  confirmed write is never taken for a landing.
 - **An added entry** is not the feature's: it is kept, counts against the
   budget, and fires as set. It appears in the program's `entries` as
   `foreign` from the first read of the list that holds it. An added entry

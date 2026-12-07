@@ -309,7 +309,7 @@ class TestALateLanding:
         assert not control.planner.reports
 
     @pytest.mark.asyncio
-    async def test_a_retry_of_the_same_list_leaves_nothing_late(
+    async def test_a_retry_of_the_same_list_is_no_landing(
         self, hass, live_factory, now
     ):
         heater, control = await live_factory()
@@ -336,7 +336,6 @@ class TestALateLanding:
         await control._async_evaluate(dt_util.utcnow())
         await hass.async_block_till_done()
         assert not control.planner.unconfirmed
-        assert control.planner.late == []
         later = next(e for e in control.planner.owned if e.serves == "later")
 
         # A stale read, then the list as it is: the entry is taken back.
@@ -345,11 +344,119 @@ class TestALateLanding:
         )
         await control._async_evaluate(dt_util.utcnow())
         await hass.async_block_till_done()
+        assert "later" in control.planner.removed_segments
         await heater.async_read()
         await control._async_evaluate(dt_util.utcnow())
         await hass.async_block_till_done()
 
         assert later.as_entry() in heater.schedule["reservation"]
+        assert later in control.planner.owned
+        assert control.planner.removed_segments == set()
+        assert not control.planner.reports
+
+    @pytest.mark.asyncio
+    async def test_a_lost_write_that_is_a_subset_lands(
+        self, hass, live_factory, now
+    ):
+        heater, control = await live_factory()
+        first = [
+            segment(now, "now", -5, mode="energy_saver", setpoint_f=139.1),
+            segment(now, "later", 120, mode="heat_pump", setpoint_f=130),
+        ]
+        heater.lose = 1
+        _publish(hass, make_document(now, first))
+        await hass.async_block_till_done()
+        lost = copy.deepcopy(heater.writes[-1])
+        control._clear_failures()
+        # The next plan adds an entry to the lost write's list.
+        _publish(
+            hass,
+            make_document(
+                now,
+                [
+                    *first,
+                    segment(
+                        now, "later2", 300, mode="heat_pump", setpoint_f=125
+                    ),
+                ],
+                intent_id="i-2",
+                issued_at=now + timedelta(minutes=2),
+            ),
+        )
+        await hass.async_block_till_done()
+        assert not control.planner.unconfirmed
+        added = [
+            e
+            for e in heater.schedule["reservation"]
+            if e not in lost["reservation"]
+        ]
+        assert added
+
+        heater.person_sets(lost)
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        for entry in added:
+            assert entry in heater.schedule["reservation"]
+        assert control.planner.removed_segments == set()
+        assert not control.planner.reports
+
+    @pytest.mark.asyncio
+    async def test_a_plan_back_on_a_lost_list_is_no_landing(
+        self, hass, live_factory, now
+    ):
+        heater, control = await live_factory()
+        both = [
+            segment(now, "now", -5, mode="energy_saver", setpoint_f=139.1),
+            segment(now, "later", 120, mode="heat_pump", setpoint_f=130),
+            segment(now, "later2", 300, mode="heat_pump", setpoint_f=125),
+        ]
+        heater.lose = 1
+        _publish(hass, make_document(now, both))
+        await hass.async_block_till_done()
+        lost = copy.deepcopy(heater.writes[-1])
+        control._clear_failures()
+        _publish(
+            hass,
+            make_document(
+                now,
+                both[:2],
+                intent_id="i-2",
+                issued_at=now + timedelta(minutes=2),
+            ),
+        )
+        await hass.async_block_till_done()
+        assert not control.planner.unconfirmed
+        # The plan after it wants the lost write's very list.
+        _publish(
+            hass,
+            make_document(
+                now,
+                both,
+                intent_id="i-3",
+                issued_at=now + timedelta(minutes=3),
+            ),
+        )
+        await hass.async_block_till_done()
+        assert sorted(map(str, heater.schedule["reservation"])) == sorted(
+            map(str, lost["reservation"])
+        )
+        later2 = next(e for e in control.planner.owned if e.serves == "later2")
+
+        stale = copy.deepcopy(heater.schedule)
+        stale["reservation"] = [
+            e for e in stale["reservation"] if e != later2.as_entry()
+        ]
+        heater.coordinator.reservation_schedules[MAC] = stale
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert "later2" in control.planner.removed_segments
+        await heater.async_read()
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        assert later2.as_entry() in heater.schedule["reservation"]
+        assert later2 in control.planner.owned
         assert control.planner.removed_segments == set()
 
     def test_they_stay_the_features_for_a_day(self):
