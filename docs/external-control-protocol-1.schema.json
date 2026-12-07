@@ -227,6 +227,11 @@
         },
         "added_count": { "type": "integer", "minimum": 0 },
         "removed_count": { "type": "integer", "minimum": 0 },
+        "orphans": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/device_entry" },
+          "description": "Entries of the feature's own that it had lost track of (orphans), as the heater held them, which this write removed (reference section 6.4). Empty when there were none; null when truncated, which drops orphans first. Absent from a write stored by an earlier version."
+        },
         "truncated": {
           "type": "boolean",
           "description": "True when a list is null because the attributes would exceed the recorder's 16 KiB limit, which would keep none of them. The counts are always given."

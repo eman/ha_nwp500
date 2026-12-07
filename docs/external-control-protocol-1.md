@@ -379,6 +379,15 @@ turned it off keeps it off, and no entry fires.
 
 - The feature reads the heater's list before every write, keeps every entry
   that is not its own, and writes the list whole.
+- **Its own entries.** The feature keeps a ledger of every entry it sends
+  to the heater, from before the write is sent until a confirmed write
+  shows the entry gone. It is stored apart from the rest of its state and
+  kept across restarts. An entry on the heater that the ledger names is the
+  feature's, whether or not the feature still tracks it. One it no longer
+  tracks (an orphan: an earlier plan's entry whose record was lost) is
+  removed at the next write, or by a `cleanup` write of its own, and the
+  last write lists it in `orphans`. Two identical entries count apart: only
+  as many as the feature sent are its own.
 - A write counts only once the heater reads back the list sent.
 - An unconfirmed write is retried once after 60 seconds. If the retry is not
   confirmed either, the segments its new entries served are `failed`,
@@ -449,7 +458,9 @@ An accepted new plan applies from its receipt, in one write:
   the plan wants removed (an earlier plan's) is not reported.
 - **An added entry** is not the feature's: it is kept, counts against the
   budget, and fires as set. It appears in the program's `entries` as
-  `foreign` from the first read of the list that holds it.
+  `foreign` from the first read of the list that holds it. An added entry
+  identical to one of the feature's still on the heater is a second entry,
+  and is kept (section 6.4).
 - **The heater's setpoint and mode**, changed by a person, are not reported
   by the feature. Read them from the heater's own entities. Read-back
   reports a difference after an entry (section 6.5).
@@ -487,8 +498,22 @@ heartbeat's `started_at`, then:
    commands are not sent again.
 4. Until the heater's list has been read, the program is unknown and
    `entries_available` is `null`.
+5. The ledger of the feature's entries (section 6.4) is restored apart from
+   the rest: a stored state that cannot be read leaves it, and the entries
+   it names are recognised.
 
 Unload and restart write nothing to the heater.
+
+**Upgrading from a version without the ledger.** Such a version could lose
+track of an entry it had written, and from then on kept it as `foreign`
+(issue #312). On a heater the feature had taken over, the ledger is built
+from the stored state, and the first read of the list in `live` then takes,
+once, every entry it cannot place that has the form all of the feature's
+entries have: switched on, one weekday, and a mode a segment can set. They
+are removed by the next write, listed in its `orphans`. An entry a person
+added in that form while the feature was live is removed with them; entries
+naming several weekdays, or switched off, are kept. A heater the feature
+never wrote to is not swept.
 
 ## 7. Entities
 
@@ -533,7 +558,7 @@ feature is loaded, including while the heater is unreachable.
 | `next_entry` | Timestamp: when the next entry of the feature's fires | `mode`, `setpoint_f`, `setpoint_c`, `kind`, `serves` | Unknown; `mode`, `setpoint_f`, `setpoint_c` `null`, no `kind` or `serves` |
 | `wanted_mode` | The mode of the plan's segment in force: the last segment that has started, a merged one counting as the one it merged into | None | Unknown before the first segment starts, or with no plan |
 | `wanted_setpoint` | That segment's setpoint, in Home Assistant's temperature unit, to one decimal | `segment`: the id of the segment in force, as the acknowledgement's `in_force`; `null` when none is, or when a person removed its entry | Unknown; `segment` `null` |
-| `last_write` | Timestamp of the last list write, sent or simulated | `reason` (section 8.4); `added` and `removed` (entry items); `added_count`, `removed_count`, `truncated`, `confirmed`, `simulated` | Unknown before the first write; the only attribute is `reason: null` |
+| `last_write` | Timestamp of the last list write, sent or simulated | `reason` (section 8.4); `added` and `removed` (entry items); `added_count`, `removed_count`; `orphans` (device entries: the feature's own entries it had lost track of, which the write removed, section 6.4); `truncated`, `confirmed`, `simulated` | Unknown before the first write; the only attribute is `reason: null` |
 | `override` | On while a person's removal of a plan entry is reported | The latest report's `field`, `value`, `detected_at`, `segment`; `reports`; `report_count`; `truncated` | Off; `field`, `value`, `detected_at`, `segment` `null`; `reports` empty; `report_count` 0; `truncated` false |
 | `heartbeat` | Timestamp, updated at least every 15 minutes while the feature runs | `started_at`: when the feature last started | Always set |
 | `disable` | Button | None | Pressing it sets the feature's mode to `disabled` |
@@ -568,9 +593,9 @@ Reports are kept across restarts and end when a new plan is adopted. To
 see every report, record the entity's state changes rather than polling.
 
 **Size.** The recorder keeps no attributes of a state over 16 KiB. The
-last write sets `removed`, then `added`, to `null` when its attributes
-would pass 15 KiB, and sets `truncated`; the counts stay. The override
-entity drops the oldest items of `reports` and sets `truncated`;
+last write sets `orphans`, then `removed`, then `added`, to `null` when its
+attributes would pass 15 KiB, and sets `truncated`; the counts stay. The
+override entity drops the oldest items of `reports` and sets `truncated`;
 `report_count` counts them all, and the latest report is always in the top
 level.
 

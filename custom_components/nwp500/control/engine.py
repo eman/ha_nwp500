@@ -27,6 +27,9 @@ from .entries import (
     OwnedEntry,
     compose_program,
     entry_slot,
+    in_feature_form,
+    multiset_minus,
+    multiset_union,
     near_term_minute,
     schedule_hash,
     slots_collide,
@@ -185,6 +188,9 @@ class Write:
     result: tuple[OwnedEntry, ...]
     simulated: bool = True
     confirmed: bool | None = None
+    # Entries of the feature's that it had lost track of, as the heater
+    # holds them: the write removes them (reference section 6.4).
+    orphans: tuple[dict[str, int], ...] = ()
 
     def as_document(self) -> dict[str, Any]:
         """For storage and the last write entity's attributes."""
@@ -196,6 +202,7 @@ class Write:
             "result": [e.as_document() for e in self.result],
             "simulated": self.simulated,
             "confirmed": self.confirmed,
+            "orphans": [dict(e) for e in self.orphans],
         }
 
     @classmethod
@@ -215,6 +222,10 @@ class Write:
             ),
             simulated=bool(document.get("simulated", True)),
             confirmed=document.get("confirmed"),
+            orphans=tuple(
+                {k: int(v) for k, v in e.items()}
+                for e in document.get("orphans") or []
+            ),
         )
 
 
@@ -289,6 +300,15 @@ class Planner:
         # and one that disappears from the list is what the plan wanted, not
         # a person's change to it.
         self._withdrawing: list[OwnedEntry] = []
+        # Live: every entry the feature has sent to the heater as its own,
+        # as the device holds it, until a confirmed write shows it gone
+        # (#312). Kept apart from the rest of the state, so an entry the
+        # planner loses track of is still recognised as the feature's.
+        self.ledger: list[dict[str, int]] = []
+        # Set after an upgrade from a version without the ledger, on a
+        # heater the feature took over: the first live read of the list
+        # takes the entries in the feature's form for its own, once.
+        self.sweep_due = False
 
     # -- persistence -------------------------------------------------------
 
@@ -367,6 +387,38 @@ class Planner:
             str(k): str(v) for k, v in document.get("readback", {}).items()
         }
         self._checked = set(document.get("checked", []))
+
+    def ledger_document(self) -> dict[str, Any]:
+        """The ledger, stored apart from `as_document`."""
+        return {
+            "entries": [dict(e) for e in self.ledger],
+            "sweep": self.sweep_due,
+        }
+
+    def load_ledger(self, document: Mapping[str, Any]) -> None:
+        """The inverse of `ledger_document`."""
+        self.ledger = [
+            {k: int(v) for k, v in e.items()}
+            for e in document.get("entries") or []
+        ]
+        self.sweep_due = bool(document.get("sweep", False))
+
+    def seed_ledger(self) -> None:
+        """A ledger from the records of an earlier version, which kept none.
+
+        Only for a heater the feature took over, so the records are of live
+        writes: what it owns and is withdrawing, the last write, and the
+        writes not yet confirmed.
+        """
+        seeds: list[OwnedEntry] = [*self.owned, *self._withdrawing]
+        writes = [w for w, _hash in self.unconfirmed]
+        if self.last_write is not None and not self.last_write.simulated:
+            writes.append(self.last_write)
+        for write in writes:
+            seeds.extend(write.added)
+            seeds.extend(write.result)
+        for entry in seeds:
+            self.ledger = multiset_union(self.ledger, [entry.as_entry()])
 
     @staticmethod
     def _report_key(report: Report) -> str:
@@ -553,6 +605,7 @@ class Planner:
         """Update from what the device reports; return the write it needs."""
         self.last_step = now
         self.reconcile_unconfirmed(observed)
+        self._sweep(observed)
         self._track_list_changes(now, observed)
         self._track_readback(now, observed)
         self._assert_in_force(now)
@@ -564,7 +617,7 @@ class Planner:
         desired = self._desired(now, observed)
         self._withdrawing = self._withdrawn(desired, now)
         self.next_event_at = self._next_event(now)
-        write = self._diff(desired, now)
+        write = self._diff(desired, now, self.orphans(observed))
         if (
             write is None
             and not self.shadow
@@ -616,9 +669,11 @@ class Planner:
             ):
                 self.asserted.add(entry.serves)
         if not write.simulated:
-            # The device holds the whole wanted list now.
+            # The device holds the whole wanted list now: of the feature's
+            # entries, exactly those of the write.
             self.took_over = True
             self.unconfirmed = []
+            self.ledger = [e.as_entry() for e in write.result]
             # A segment that ended before any write held its entries was
             # never put in force: it stays failed.
             self.failed = {
@@ -740,6 +795,10 @@ class Planner:
         Recorded before it is sent, so a write that lands just before HA
         is killed is still recognised as the feature's at the next start.
         """
+        # The heater may hold this list's entries from now on.
+        self.ledger = multiset_union(
+            self.ledger, [e.as_entry() for e in write.result]
+        )
         if (write, written_hash) in self.unconfirmed:
             return
         self.unconfirmed = [*self.unconfirmed, (write, written_hash)][
@@ -1034,17 +1093,48 @@ class Planner:
         self.asserted.add(segment.id)
         self._near_term(segment.id, state, now)
 
+    def _mine(self) -> list[dict[str, int]]:
+        """Every entry the feature may have on the heater: tracked or not."""
+        return multiset_union(self.ledger, [e.as_entry() for e in self.owned])
+
     def others(self, observed: Observed) -> list[dict[str, int]]:
-        """Entries on the device that the feature does not own."""
-        owned = [e.as_entry() for e in self.owned]
-        result: list[dict[str, int]] = []
-        for entry in observed.reservations or ():
-            raw = dict(entry)
-            if raw in owned:
-                owned.remove(raw)
-                continue
-            result.append(raw)
-        return result
+        """Entries on the device that are not the feature's (section 6.8).
+
+        The feature's are those it owns and those in its ledger: one it
+        lost track of is still its own, not a person's (#312).
+        """
+        return multiset_minus(observed.reservations or (), self._mine())
+
+    def orphans(self, observed: Observed) -> list[dict[str, int]]:
+        """Entries of the feature's on the heater that it no longer tracks.
+
+        In its ledger, on the device, and not owned. Live only: in shadow
+        nothing is written to remove them.
+        """
+        if self.shadow or observed.reservations is None:
+            return []
+        on_device = list(observed.reservations)
+        held = multiset_minus(on_device, multiset_minus(on_device, self.ledger))
+        return multiset_minus(held, [e.as_entry() for e in self.owned])
+
+    def _sweep(self, observed: Observed) -> None:
+        """After an upgrade, take untracked entries in the feature's form.
+
+        Once, at the first live read of the list: an earlier version kept no
+        ledger, so its orphans can be told only by their form (reference
+        section 6.10). They join the ledger, and the next write removes them.
+        """
+        if not self.sweep_due or self.shadow or observed.reservations is None:
+            return
+        self.sweep_due = False
+        claimed = [e for e in self.others(observed) if in_feature_form(e)]
+        for entry in claimed:
+            _LOGGER.warning(
+                "Taking reservation entry %s for one the feature wrote and "
+                "lost track of; the next write removes it",
+                entry,
+            )
+        self.ledger = [*self.ledger, *claimed]
 
     def _unfired_plan_entry(
         self,
@@ -1269,10 +1359,17 @@ class Planner:
             if e not in desired and _instant(e.fires_at) > _instant(now)
         ]
 
-    def _diff(self, desired: list[OwnedEntry], now: datetime) -> Write | None:
+    def _diff(
+        self,
+        desired: list[OwnedEntry],
+        now: datetime,
+        orphans: list[dict[str, int]] | None = None,
+    ) -> Write | None:
         added = [e for e in desired if e not in self.owned]
         removed = [e for e in self.owned if e not in desired]
-        if not added and not removed:
+        # An orphan the write adds again stays: it is wanted.
+        orphans = multiset_minus(orphans or [], [e.as_entry() for e in added])
+        if not added and not removed and not orphans:
             return None
         # An entry whose minute has come stays for its read-back (section
         # 5.11), unless another write removes it first.
@@ -1282,7 +1379,12 @@ class Planner:
             and all(e.fires_at <= now for e in removed)
             and any(self._awaiting_readback(e, now) for e in removed)
         ):
-            return None
+            if not orphans:
+                return None
+            # The orphans go now; a fired entry stays for its read-back.
+            held = [e for e in removed if self._awaiting_readback(e, now)]
+            desired = [*desired, *held]
+            removed = [e for e in removed if e not in held]
         kinds = {e.kind for e in added}
         reason = next(
             (
@@ -1301,6 +1403,7 @@ class Planner:
             removed=tuple(removed),
             result=tuple(desired),
             simulated=self.shadow,
+            orphans=tuple(orphans),
         )
 
     def _awaiting_readback(self, entry: OwnedEntry, now: datetime) -> bool:
