@@ -8,7 +8,8 @@ leaves it (#312); what became of each device command, so a restart does not
 apply one again; and whether the feature has written the heater's list.
 """
 
-from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
 
 from homeassistant.helpers.storage import Store
 
@@ -36,6 +37,11 @@ class LedgerRecord(TypedDict):
     entries: list[dict[str, int]]
     #: The one-time sweep after an upgrade is still to run.
     sweep: bool
+    #: Entries of writes never confirmed that may still land, with the
+    #: time until which they are the feature's (`until`, ISO 8601).
+    late: NotRequired[list[dict[str, Any]]]
+    #: Entries taken for a person's deletions, as `OwnedEntry` documents.
+    deleted: NotRequired[list[dict[str, Any]]]
 
 
 class DeviceRecord(TypedDict):
@@ -129,12 +135,12 @@ class ControlStore:
         return dict(record) if record is not None else None
 
     async def async_set_ledger(
-        self, mac_address: str, document: LedgerRecord
+        self, mac_address: str, document: Mapping[str, Any]
     ) -> None:
-        """Remember the ledger, if it changed."""
+        """Remember the ledger (a `LedgerRecord`), if it changed."""
         if self._device(mac_address).get("ledger") == document:
             return
-        self._device(mac_address)["ledger"] = document
+        self._device(mac_address)["ledger"] = cast(LedgerRecord, dict(document))
         await self._store.async_save(self._data)
 
     def stored_commands(self, mac_address: str) -> dict[str, Any]:

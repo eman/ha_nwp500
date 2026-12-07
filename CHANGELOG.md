@@ -10,17 +10,22 @@
   list lacks it (a late reply, a restart, a stored state that cannot be
   read). An entry dropped that way while still on the heater was then
   kept as `foreign`, as a person's would be, and fired every week. The
-  feature now keeps a ledger of every entry it sends, stored apart and
-  across restarts, until a confirmed write shows the entry gone. An entry
+  feature now keeps a ledger of the entries it sends, stored apart and
+  across restarts; a write never confirmed keeps its entries there for a
+  day after a later write is confirmed, in case it still lands. An entry
   the ledger names that the feature no longer tracks is removed at the
   next write; the last write entity lists such entries in its new
   `orphans` attribute. Entries anything else wrote are still kept.
+- **An entry reported deleted that is on the heater again is the
+  feature's again.** An out-of-date read, or a person switching the entry
+  off and on, no longer leaves its segment `removed`: the report is
+  withdrawn.
 - **Entries already orphaned are removed once, on upgrading.** On a heater
   external control has written to, the first live read of the list after
-  upgrading takes every entry it cannot place that has the form all of
+  upgrading takes every entry it does not track that has the form all of
   its entries have (switched on, one weekday, a mode a plan can set) for
-  one of its own, and removes it. An entry in that form that a person
-  added while external control was live is removed with them; entries
+  one of its own, and removes it, logging each as a warning. A person's
+  entry in that form is removed with them, whenever it was added; entries
   naming several weekdays, or switched off, are kept.
 
 ### Changed

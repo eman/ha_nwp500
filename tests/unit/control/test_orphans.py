@@ -17,6 +17,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.util import dt as dt_util
 from jsonschema import Draft202012Validator
 
 from custom_components.nwp500.control.engine import WRITE_CLEANUP, Planner
@@ -142,6 +143,131 @@ class TestRestartBetweenWriteAndCleanup:
 
         assert later.as_entry() not in heater.schedule["reservation"]
         assert _foreign(control) == [OWNER_ENTRY]
+
+
+def _plan(now, n: int, later_min: int, setpoint_f: int) -> dict[str, Any]:
+    return make_document(
+        now,
+        [
+            segment(now, "now", -5, mode="heat_pump", setpoint_f=140),
+            segment(now, f"later{n}", later_min, setpoint_f=setpoint_f),
+        ],
+        intent_id=f"i-{n}",
+        issued_at=now + timedelta(minutes=n),
+    )
+
+
+class TestADeletionThatWasNot:
+    """An entry reported deleted that is on the heater again is the feature's.
+
+    Review of #312: the ledger keeps a reported entry, so without taking it
+    back it would be an orphan, and removed.
+    """
+
+    @pytest.mark.asyncio
+    async def test_a_stale_read_then_a_fresh_one(self, hass, live_factory, now):
+        _publish(hass, _two_segments(now))
+        heater, control = await live_factory()
+        later = next(e for e in control.planner.owned if e.serves == "later")
+
+        # A late reply to a read made before the write lands in the cache.
+        heater.coordinator.reservation_schedules[MAC] = copy.deepcopy(
+            OWNER_LIST
+        )
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert "later" in control.planner.removed_segments
+
+        # The next read is of the heater's list as it is.
+        await heater.async_read()
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        assert later.as_entry() in heater.schedule["reservation"]
+        assert later in control.planner.owned
+        assert control.planner.removed_segments == set()
+        assert not [
+            r for r in control.planner.reports.values() if r.segment == "later"
+        ]
+        assert _foreign(control) == [OWNER_ENTRY]
+
+    @pytest.mark.asyncio
+    async def test_a_person_switches_an_entry_off_and_on(
+        self, hass, live_factory, now
+    ):
+        _publish(hass, _two_segments(now))
+        heater, control = await live_factory()
+        later = next(e for e in control.planner.owned if e.serves == "later")
+        mine = later.as_entry()
+        off = {**mine, "enable": 1}
+
+        def swap(old, new):
+            heater.person_sets(
+                {
+                    **heater.schedule,
+                    "reservation": [
+                        new if r == old else r
+                        for r in heater.schedule["reservation"]
+                    ],
+                }
+            )
+
+        swap(mine, off)
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert "later" in control.planner.removed_segments
+        swap(off, mine)
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        assert mine in heater.schedule["reservation"]
+        assert later in control.planner.owned
+        assert control.planner.removed_segments == set()
+
+
+class TestALateLanding:
+    """A write never confirmed lands after a later one was confirmed."""
+
+    @pytest.mark.asyncio
+    async def test_its_entries_are_the_features(self, hass, live_factory, now):
+        _publish(hass, _two_segments(now))
+        heater, control = await live_factory()
+        heater.lose = 1
+        _publish(hass, _plan(now, 2, 200, 125))
+        await hass.async_block_till_done()
+        lost = copy.deepcopy(heater.writes[-1])
+        assert control.planner.unconfirmed
+        control._clear_failures()
+        _publish(hass, _plan(now, 3, 300, 120))
+        await hass.async_block_till_done()
+        assert not control.planner.unconfirmed
+        stray = [
+            e
+            for e in lost["reservation"]
+            if e not in heater.schedule["reservation"]
+        ]
+        assert stray
+
+        # The lost write, queued, lands now.
+        heater.person_sets(lost)
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        assert _foreign(control) == [OWNER_ENTRY]
+        for entry in stray:
+            assert entry not in heater.schedule["reservation"]
+
+    def test_they_stay_the_features_for_a_day(self):
+        planner = planner_with(shadow=False)
+        stray = OwnedEntry(
+            KIND_PLAN, "gone", minutes(30), "heat_pump", 122
+        ).as_entry()
+        planner.late.append((minutes(60), [stray]))
+        on_device = obs(reservations=(stray,))
+        assert planner.others(on_device) == []
+        planner.step(minutes(61), obs(reservations=()))
+        assert planner.late == []
+        assert planner.others(on_device) == [stray]
 
 
 class TestForeignEntriesAreKept:
@@ -419,7 +545,11 @@ class TestLedger:
             [segment(NOW, "a", 60, mode="heat_pump", setpoint_f=130)]
         )
         planner.sweep_due = True
+        planner.late.append((minutes(90), [FOREIGN_ENTRY]))
+        planner.deleted.append(planner.owned[0])
         copy_ = Planner(planner.capabilities, TZ, shadow=False)
         copy_.load_ledger(planner.ledger_document())
         assert copy_.ledger == planner.ledger
         assert copy_.sweep_due is True
+        assert copy_.late == planner.late
+        assert copy_.deleted == planner.deleted

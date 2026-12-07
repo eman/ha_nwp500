@@ -230,7 +230,7 @@
         "orphans": {
           "type": ["array", "null"],
           "items": { "$ref": "#/$defs/device_entry" },
-          "description": "Entries of the feature's own that it had lost track of (orphans), as the heater held them, which this write removed (reference section 6.4). Empty when there were none; null when truncated, which drops orphans first. Absent from a write stored by an earlier version."
+          "description": "Entries of the feature's own that it had lost track of (orphans), as the heater held them, which this write removed (reference section 6.4). Empty when there were none, and for a write stored by an earlier version; null when truncated, which drops orphans first."
         },
         "truncated": {
           "type": "boolean",

@@ -379,15 +379,20 @@ turned it off keeps it off, and no entry fires.
 
 - The feature reads the heater's list before every write, keeps every entry
   that is not its own, and writes the list whole.
-- **Its own entries.** The feature keeps a ledger of every entry it sends
-  to the heater, from before the write is sent until a confirmed write
-  shows the entry gone. It is stored apart from the rest of its state and
-  kept across restarts. An entry on the heater that the ledger names is the
-  feature's, whether or not the feature still tracks it. One it no longer
-  tracks (an orphan: an earlier plan's entry whose record was lost) is
-  removed at the next write, or by a `cleanup` write of its own, and the
-  last write lists it in `orphans`. Two identical entries count apart: only
-  as many as the feature sent are its own.
+- **Its own entries.** The feature keeps a ledger of the entries it sends
+  to the heater, recorded before each write is sent. A confirmed write
+  leaves in the ledger exactly the entries of that write, since the heater
+  then holds no other entry of the feature's; the entries of writes sent
+  before it and never confirmed stay in the ledger for a day more, as such
+  a write may still land. The ledger is stored apart from the rest of the
+  feature's state and kept across restarts. An entry on the heater that the
+  ledger names is the feature's, whether or not the feature still tracks
+  it. One it no longer tracks (an orphan: an earlier plan's entry whose
+  record was lost) is removed at the next write, or by a `cleanup` write of
+  its own, and the last write lists it in `orphans`. Until then an orphan
+  is in the program's `entries` neither as `foreign` nor as the feature's.
+  Two identical entries count apart: only as many as the feature sent are
+  its own.
 - A write counts only once the heater reads back the list sent.
 - An unconfirmed write is retried once after 60 seconds. If the retry is not
   confirmed either, the segments its new entries served are `failed`,
@@ -456,6 +461,11 @@ An accepted new plan applies from its receipt, in one write:
   is the scheduler's answer (section 6.6).
 - A deleted entry whose minute is over changes nothing. Deleting an entry
   the plan wants removed (an earlier plan's) is not reported.
+- **A deleted entry seen again.** If an entry reported deleted is on the
+  heater again as it was sent (the read that lacked it was out of date, or
+  a person switched it off and on again, or added it back), it is the
+  feature's again: the report is withdrawn, and its segment is no longer
+  `removed` unless another of its entries is still reported.
 - **An added entry** is not the feature's: it is kept, counts against the
   budget, and fires as set. It appears in the program's `entries` as
   `foreign` from the first read of the list that holds it. An added entry
@@ -508,12 +518,14 @@ Unload and restart write nothing to the heater.
 track of an entry it had written, and from then on kept it as `foreign`
 (issue #312). On a heater the feature had taken over, the ledger is built
 from the stored state, and the first read of the list in `live` then takes,
-once, every entry it cannot place that has the form all of the feature's
-entries have: switched on, one weekday, and a mode a segment can set. They
-are removed by the next write, listed in its `orphans`. An entry a person
-added in that form while the feature was live is removed with them; entries
-naming several weekdays, or switched off, are kept. A heater the feature
-never wrote to is not swept.
+once, every entry on the heater that the feature does not track and that
+has the form all of the feature's entries have: switched on, one weekday,
+and a mode a segment can set. They are removed by the next write, listed in
+its `orphans`, and each is logged as a warning. Whoever added such an
+entry, and whenever (a person, before or after the feature took the list
+over, in any mode), it is removed with them; entries naming several
+weekdays, or switched off, are kept. A heater the feature never wrote to is
+not swept.
 
 ## 7. Entities
 

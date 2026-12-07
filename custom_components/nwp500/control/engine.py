@@ -63,6 +63,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # An entry's minute is over this long after it starts.
 FIRED_GRACE = timedelta(minutes=1)
+# How long a write sent but never confirmed may still land, once a later
+# write was confirmed: its entries stay the feature's that long (#312).
+LATE_LANDING = timedelta(days=1)
 # Read-back of an entry is skipped once it is this far past its window: the
 # device's state then says nothing about that entry (a restart, an outage).
 READBACK_STALE = timedelta(minutes=15)
@@ -305,6 +308,14 @@ class Planner:
         # (#312). Kept apart from the rest of the state, so an entry the
         # planner loses track of is still recognised as the feature's.
         self.ledger: list[dict[str, int]] = []
+        # Entries of writes sent and never confirmed, once a later write was
+        # confirmed: such a write may still land (a queued or redelivered
+        # message). They stay the feature's until the time each names.
+        self.late: list[tuple[datetime, list[dict[str, int]]]] = []
+        # Entries the feature took for a person's deletions (section 6.8),
+        # while still in the ledger: one seen on the heater again was not
+        # deleted (a stale read) or was put back, and is the feature's.
+        self.deleted: list[OwnedEntry] = []
         # Set after an upgrade from a version without the ledger, on a
         # heater the feature took over: the first live read of the list
         # takes the entries in the feature's form for its own, once.
@@ -393,15 +404,35 @@ class Planner:
         return {
             "entries": [dict(e) for e in self.ledger],
             "sweep": self.sweep_due,
+            "late": [
+                {"until": until.isoformat(), "entries": [dict(e) for e in raw]}
+                for until, raw in self.late
+            ],
+            "deleted": [e.as_document() for e in self.deleted],
         }
 
     def load_ledger(self, document: Mapping[str, Any]) -> None:
         """The inverse of `ledger_document`."""
-        self.ledger = [
-            {k: int(v) for k, v in e.items()}
-            for e in document.get("entries") or []
-        ]
+
+        def raw(entries: Any) -> list[dict[str, int]]:
+            return [{k: int(v) for k, v in e.items()} for e in entries or []]
+
+        self.ledger = raw(document.get("entries"))
         self.sweep_due = bool(document.get("sweep", False))
+        self.late = [
+            (datetime.fromisoformat(item["until"]), raw(item["entries"]))
+            for item in document.get("late") or []
+        ]
+        self.deleted = [
+            OwnedEntry.from_document(e) for e in document.get("deleted") or []
+        ]
+
+    def _ledgered(self) -> list[dict[str, int]]:
+        """The ledger's entries and those of writes that may still land."""
+        result = list(self.ledger)
+        for _until, entries in self.late:
+            result = multiset_union(result, entries)
+        return result
 
     def seed_ledger(self) -> None:
         """A ledger from the records of an earlier version, which kept none.
@@ -604,6 +635,7 @@ class Planner:
     def step(self, now: datetime, observed: Observed) -> Write | None:
         """Update from what the device reports; return the write it needs."""
         self.last_step = now
+        self.late = [(u, e) for u, e in self.late if u > now]
         self.reconcile_unconfirmed(observed)
         self._sweep(observed)
         self._track_list_changes(now, observed)
@@ -672,8 +704,23 @@ class Planner:
             # The device holds the whole wanted list now: of the feature's
             # entries, exactly those of the write.
             self.took_over = True
+            # Writes sent before this one and never confirmed may still
+            # land: their entries stay the feature's for a while.
+            sent: list[dict[str, int]] = []
+            for earlier, _hash in self.unconfirmed:
+                sent = multiset_union(
+                    sent, [e.as_entry() for e in earlier.result]
+                )
+            late = multiset_minus(sent, [e.as_entry() for e in write.result])
+            if late:
+                until = (confirmed_at or write.at) + LATE_LANDING
+                self.late.append((until, late))
             self.unconfirmed = []
             self.ledger = [e.as_entry() for e in write.result]
+            # A deletion the write confirmed: the entry is off the heater.
+            self.deleted = [
+                e for e in self.deleted if e.as_entry() in self._ledgered()
+            ]
             # A segment that ended before any write held its entries was
             # never put in force: it stays failed.
             self.failed = {
@@ -855,6 +902,7 @@ class Planner:
             # In shadow nothing of the feature's is on the device.
             return
         on_device = [dict(e) for e in observed.reservations]
+        self._readopt(on_device)
         for owned_entry in list(self.owned):
             if (
                 not self._owned_by_plan(owned_entry)
@@ -889,6 +937,43 @@ class Planner:
             # A person removed it: it is not written again (section 5.4).
             self.owned = [e for e in self.owned if e != owned_entry]
             self.extra = [e for e in self.extra if e != owned_entry]
+            if owned_entry.as_entry() in self._ledgered():
+                self.deleted.append(owned_entry)
+
+    def _readopt(self, on_device: list[dict[str, int]]) -> None:
+        """Take back an entry reported deleted that is on the heater again.
+
+        The read that lacked it was stale (a late reply), or a person put it
+        back as it was (switched off and on again): either way it is the
+        feature's, as sent. Its report is withdrawn, and its segment is
+        programmed again unless another of its entries is still reported.
+        """
+        untracked = multiset_minus(
+            on_device, [e.as_entry() for e in self.owned]
+        )
+        for entry in list(self.deleted):
+            if entry.as_entry() not in self._ledgered():
+                self.deleted.remove(entry)
+                continue
+            if entry.as_entry() not in untracked:
+                continue
+            untracked.remove(entry.as_entry())
+            self.deleted.remove(entry)
+            self.owned.append(entry)
+            if entry.kind == KIND_NEAR_TERM:
+                self.extra.append(entry)
+            report = Report(
+                REPORT_REMOVED,
+                entry.as_attributes(),
+                entry.fires_at,
+                entry.serves,
+            )
+            self.reports.pop(self._report_key(report), None)
+            if entry.serves is not None and not any(
+                r.field == REPORT_REMOVED and r.segment == entry.serves
+                for r in self.reports.values()
+            ):
+                self.removed_segments.discard(entry.serves)
 
     def _owned_by_plan(self, entry: OwnedEntry) -> bool:
         """Whether an owned entry is the plan in force's.
@@ -1095,7 +1180,9 @@ class Planner:
 
     def _mine(self) -> list[dict[str, int]]:
         """Every entry the feature may have on the heater: tracked or not."""
-        return multiset_union(self.ledger, [e.as_entry() for e in self.owned])
+        return multiset_union(
+            self._ledgered(), [e.as_entry() for e in self.owned]
+        )
 
     def others(self, observed: Observed) -> list[dict[str, int]]:
         """Entries on the device that are not the feature's (section 6.8).
@@ -1114,7 +1201,9 @@ class Planner:
         if self.shadow or observed.reservations is None:
             return []
         on_device = list(observed.reservations)
-        held = multiset_minus(on_device, multiset_minus(on_device, self.ledger))
+        held = multiset_minus(
+            on_device, multiset_minus(on_device, self._ledgered())
+        )
         return multiset_minus(held, [e.as_entry() for e in self.owned])
 
     def _sweep(self, observed: Observed) -> None:

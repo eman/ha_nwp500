@@ -706,10 +706,8 @@ class DeviceControl:
         await self.store.async_set_engine(
             self.mac_address, self.planner.as_document()
         )
-        ledger = self.planner.ledger_document()
         await self.store.async_set_ledger(
-            self.mac_address,
-            {"entries": ledger["entries"], "sweep": ledger["sweep"]},
+            self.mac_address, self.planner.ledger_document()
         )
         await self.store.async_set_commands(
             self.mac_address, self.commands.as_document()
