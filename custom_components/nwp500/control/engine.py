@@ -717,27 +717,23 @@ class Planner:
             # entries, exactly those of the write.
             self.took_over = True
             # Writes sent before this one and never confirmed may still
-            # land: their entries stay the feature's for a while.
-            sent: list[dict[str, int]] = []
+            # land: entries of theirs this write lacks stay the feature's
+            # for a while. A write holding no such entry (this one, or one
+            # that sent the same list) could land to no effect, and its
+            # hash would match the list just confirmed: it is left out.
+            confirmed_entries = [e.as_entry() for e in write.result]
+            late: list[dict[str, int]] = []
             hashes: list[str] = []
             for earlier, earlier_hash in self.unconfirmed:
-                if (
-                    replace(
-                        earlier,
-                        simulated=write.simulated,
-                        confirmed=write.confirmed,
-                    )
-                    == write
-                ):
-                    # This write itself, sent before its confirmation.
-                    continue
-                sent = multiset_union(
-                    sent, [e.as_entry() for e in earlier.result]
+                extra = multiset_minus(
+                    [e.as_entry() for e in earlier.result], confirmed_entries
                 )
+                if not extra:
+                    continue
+                late = multiset_union(late, extra)
                 if earlier_hash is not None:
                     hashes.append(earlier_hash)
-            late = multiset_minus(sent, [e.as_entry() for e in write.result])
-            if late or hashes:
+            if late:
                 until = (confirmed_at or write.at) + LATE_LANDING
                 self.late.append((until, late, hashes))
             self.unconfirmed = []

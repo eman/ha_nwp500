@@ -308,6 +308,50 @@ class TestALateLanding:
         assert control.planner.removed_segments == set()
         assert not control.planner.reports
 
+    @pytest.mark.asyncio
+    async def test_a_retry_of_the_same_list_leaves_nothing_late(
+        self, hass, live_factory, now
+    ):
+        heater, control = await live_factory()
+        heater.lose = 1
+        # The segment in force is the heater's state: the retry sends the
+        # very list the lost write did.
+        _publish(
+            hass,
+            make_document(
+                now,
+                [
+                    segment(
+                        now, "now", -5, mode="energy_saver", setpoint_f=139.1
+                    ),
+                    segment(
+                        now, "later", 120, mode="heat_pump", setpoint_f=130
+                    ),
+                ],
+            ),
+        )
+        await hass.async_block_till_done()
+        assert control.planner.unconfirmed
+        control._clear_failures()
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert not control.planner.unconfirmed
+        assert control.planner.late == []
+        later = next(e for e in control.planner.owned if e.serves == "later")
+
+        # A stale read, then the list as it is: the entry is taken back.
+        heater.coordinator.reservation_schedules[MAC] = copy.deepcopy(
+            OWNER_LIST
+        )
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+        await heater.async_read()
+        await control._async_evaluate(dt_util.utcnow())
+        await hass.async_block_till_done()
+
+        assert later.as_entry() in heater.schedule["reservation"]
+        assert control.planner.removed_segments == set()
+
     def test_they_stay_the_features_for_a_day(self):
         planner = planner_with(shadow=False)
         stray = OwnedEntry(

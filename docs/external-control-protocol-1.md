@@ -383,8 +383,8 @@ turned it off keeps it off, and no entry fires.
   to the heater, recorded before each write is sent. A confirmed write
   leaves in the ledger exactly the entries of that write, since the heater
   then holds no other entry of the feature's; the entries of writes sent
-  before it and never confirmed stay in the ledger for a day more, as such
-  a write may still land. The ledger is stored apart from the rest of the
+  before it and never confirmed that it lacks stay in the ledger for a day
+  more, as such a write may still land. The ledger is stored apart from the rest of the
   feature's state and kept across restarts. An entry on the heater that the
   ledger names is the feature's, whether or not the feature still tracks
   it. One it no longer tracks (an orphan: an earlier plan's entry whose
