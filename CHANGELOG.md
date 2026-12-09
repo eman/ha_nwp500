@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.4. The hot
+  water simulator's default heat pump map is refitted, with the fan's
+  high speed below 59 °F of air, so a heater the simulator has not
+  calibrated yet gets somewhat different recovery times and energy; a
+  calibrated heater keeps its own. The simulator also takes about 15%
+  fewer steps, which by itself leaves results unchanged. The release
+  also brings security fixes. Its new simulator functions are not used
+  by the integration.
+
 ## [0.23.0] - 2026-12-07
 
 ### Fixed
