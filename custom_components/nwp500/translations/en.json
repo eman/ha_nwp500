@@ -1628,6 +1628,9 @@
             "title": "Restart Home Assistant to finish updating NWP500",
             "description": "While Home Assistant was starting, it installed version {installed} of awscrt, the AWS library the NWP500 integration connects with. Another integration had already loaded version {loaded}, and a running Home Assistant can't switch to the new one, so the NWP500 integration isn't set up. Submit to restart Home Assistant; it loads version {installed} and sets the integration up."
           }
+        },
+        "abort": {
+          "restart_failed": "Home Assistant didn't restart: {error}"
         }
       }
     }

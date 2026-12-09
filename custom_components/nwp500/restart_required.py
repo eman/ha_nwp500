@@ -16,7 +16,7 @@ So the integration checks for this before it imports nwp500-python, and
 when it finds it sets up nothing but a repair that restarts Home Assistant.
 
 This module imports nothing of nwp500-python's, nor any module of this
-integration that does: const imports nwp500-python.
+integration that does: const imports nwp500-python, stored does not.
 """
 
 import importlib.metadata
@@ -28,10 +28,9 @@ from typing import Final
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
-_LOGGER = logging.getLogger(__name__)
+from .stored import DOMAIN
 
-#: const.DOMAIN, which this module cannot import.
-DOMAIN: Final = "nwp500"
+_LOGGER = logging.getLogger(__name__)
 
 #: The repair, and the set-up error, of a stale awscrt.
 ISSUE_RESTART_REQUIRED: Final = "restart_required"

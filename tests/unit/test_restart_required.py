@@ -11,8 +11,8 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import async_mock_service
 
@@ -99,10 +99,12 @@ def test_a_stale_awscrt_imports_nothing_of_nwp500_python():
 
     Runs in a fresh interpreter, where an awscrt of another version than
     the installed one is already imported, and nwp500-python cannot be.
+    What still runs in full there (removing the entry or a device, and
+    migrating the entry) must find every global it reads.
     """
     script = textwrap.dedent(
         """
-        import sys, types
+        import builtins, dis, sys, types
         stale = types.ModuleType("awscrt")
         stale.__version__ = "0.0.1"
         sys.modules["awscrt"] = stale
@@ -118,6 +120,34 @@ def test_a_stale_awscrt_imports_nothing_of_nwp500_python():
         import custom_components.nwp500.repairs
         assert integration._STALE_SDK is not None
         assert integration.DOMAIN == "nwp500"
+
+        def globals_read(function):
+            code = [function.__code__]
+            names = set()
+            while code:
+                current = code.pop()
+                for instruction in dis.get_instructions(current):
+                    if instruction.opname == "LOAD_GLOBAL":
+                        names.add(instruction.argval)
+                code += [c for c in current.co_consts if hasattr(c, "co_code")]
+            return names
+
+        runs_in_full = [
+            integration.async_remove_entry,
+            integration.async_remove_config_entry_device,
+            integration.async_migrate_entry,
+        ]
+        seen = set()
+        while runs_in_full:
+            function = runs_in_full.pop()
+            if function in seen:
+                continue
+            seen.add(function)
+            for name in globals_read(function):
+                value = vars(integration).get(name, getattr(builtins, name, None))
+                assert value is not None, f"{function.__name__} reads {name}"
+                if getattr(value, "__module__", None) == integration.__name__:
+                    runs_in_full.append(value)
         print("ok")
         """
     )
@@ -193,6 +223,24 @@ async def test_the_fix_restarts_home_assistant(hass: HomeAssistant):
     done = await flow.async_step_confirm({})
     assert done["type"] == "create_entry"
     assert len(restarts) == 1
+
+
+async def test_a_refused_restart_keeps_the_issue(hass: HomeAssistant):
+    async def refuse(call: ServiceCall) -> None:
+        raise HomeAssistantError("the configuration is not valid")
+
+    hass.services.async_register("homeassistant", "restart", refuse)
+    restart_required.async_report(hass, STALE)
+    flow = await async_create_fix_flow(hass, ISSUE_RESTART_REQUIRED, None)
+    flow.hass = hass
+    flow.handler = DOMAIN
+    flow.context = {"issue_id": ISSUE_RESTART_REQUIRED}
+
+    done = await flow.async_step_confirm({})
+
+    assert done["type"] == "abort"
+    assert done["reason"] == "restart_failed"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_RESTART_REQUIRED)
 
 
 async def test_no_fix_for_other_issues(hass: HomeAssistant):

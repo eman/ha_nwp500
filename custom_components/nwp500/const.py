@@ -1,7 +1,6 @@
 """Constants for the Navien NWP500 integration."""
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 from homeassistant.components.water_heater import (
     STATE_ECO,
@@ -9,10 +8,31 @@ from homeassistant.components.water_heater import (
     STATE_HEAT_PUMP,
     STATE_HIGH_DEMAND,
 )
-from homeassistant.helpers.storage import STORAGE_DIR
 
 from nwp500.enums import CurrentOperationMode, DhwOperationSetting
 
+# What the integration keeps, by name, apart so it needs no nwp500-python
+# (stored); re-exported here, the `as` aliases saying so.
+# isort: off
+from .stored import (
+    CONF_CONTROL_ENABLED as CONF_CONTROL_ENABLED,
+    CONF_SIMULATOR_ENABLED as CONF_SIMULATOR_ENABLED,
+    CONTROL_UNIQUE_ID_MARKER as CONTROL_UNIQUE_ID_MARKER,
+    DOMAIN as DOMAIN,
+    ISSUE_CONTROL_PLAN_ENTITY_MISSING as ISSUE_CONTROL_PLAN_ENTITY_MISSING,
+    ISSUE_CONTROL_START_FAILED as ISSUE_CONTROL_START_FAILED,
+    ISSUE_SIMULATOR_START_FAILED as ISSUE_SIMULATOR_START_FAILED,
+    SIMULATOR_CALIBRATION_STORAGE_KEY as SIMULATOR_CALIBRATION_STORAGE_KEY,
+    SIMULATOR_CALIBRATION_STORAGE_VERSION as SIMULATOR_CALIBRATION_STORAGE_VERSION,
+    SIMULATOR_RECORD_DIRECTORY as SIMULATOR_RECORD_DIRECTORY,
+    SIMULATOR_UNIQUE_ID_MARKER as SIMULATOR_UNIQUE_ID_MARKER,
+    control_storage_key as control_storage_key,
+    simulator_feature as simulator_feature,
+    simulator_heater_record_directory as simulator_heater_record_directory,
+    simulator_record_directory as simulator_record_directory,
+)
+
+# isort: on
 from .vocabulary import (
     CONF_CONTROL_MODE,
     CONTROL_MODE_DISABLED,
@@ -20,13 +40,6 @@ from .vocabulary import (
     CONTROL_MODE_SHADOW,
     get_enum_value,
 )
-
-if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
-
-
-DOMAIN: Final = "nwp500"
-
 
 # Configuration
 CONF_EMAIL: Final = "email"
@@ -145,7 +158,6 @@ MAX_TEMPERATURE_C: Final = 65  # °C (~149°F)
 # External control (issue #158). The option keys live here because the
 # options flow is shared code; everything else about the feature is in the
 # `control` subpackage, which is imported only when the feature is enabled.
-CONF_CONTROL_ENABLED: Final = "control_enabled"
 CONF_CONTROL_INTENT_ENTITY: Final = "control_intent_entity"
 CONF_CONTROL_LIVE_SEGMENTS: Final = "control_live_segments"
 
@@ -182,21 +194,6 @@ CONTROL_LIVE_AVAILABLE: Final = True
 
 
 MAX_CONTROL_RESERVATION_ENTRY_LIMIT: Final = 32
-
-# The Repairs issue raised while external control is on but failed to start.
-ISSUE_CONTROL_START_FAILED: Final = "control_start_failed"
-# The Repairs issue raised while external control's plan entity is missing.
-ISSUE_CONTROL_PLAN_ENTITY_MISSING: Final = "control_plan_entity_missing"
-
-# What external control leaves behind, known here so the off path can remove
-# it without importing the feature: its entities' unique ids carry this
-# marker after the MAC, and its state is kept under this storage key.
-CONTROL_UNIQUE_ID_MARKER: Final = "_control_"
-
-
-def control_storage_key(entry_id: str) -> str:
-    """The storage key of an entry's external control state."""
-    return f"{DOMAIN}.control.{entry_id}"
 
 
 def control_enabled(entry: Any) -> bool:
@@ -236,7 +233,6 @@ def control_feature(entry: Any) -> Any | None:
 # control, it is optional: its option keys live here because the config and
 # options flows are shared code, and everything else is in the `simulator`
 # subpackage, imported only when the simulator is on.
-CONF_SIMULATOR_ENABLED: Final = "simulator_enabled"
 # Per device, keyed by MAC: {"<mac>": {"air_entity": ..., ...}}.
 CONF_SIMULATOR: Final = "simulator"
 CONF_SIMULATOR_AIR_ENTITY: Final = "air_entity"
@@ -276,38 +272,8 @@ MAX_SIMULATE_HOURS: Final = 168
 # One issue, worded by why: its packages are missing and Home Assistant
 # installs none, their install failed (retried only after a restart), or
 # anything else (retried on a reload).
-ISSUE_SIMULATOR_START_FAILED: Final = "simulator_start_failed"
 ISSUE_SIMULATOR_PACKAGES_MISSING: Final = "simulator_packages_missing"
 ISSUE_SIMULATOR_INSTALL_FAILED: Final = "simulator_install_failed"
-
-# What the simulator leaves behind, known here so the off path can remove
-# it without importing the simulator.
-SIMULATOR_UNIQUE_ID_MARKER: Final = "_simulator_"
-
-# The simulator's calibration, per config entry: `<key>.<entry_id>`.
-SIMULATOR_CALIBRATION_STORAGE_KEY: Final = f"{DOMAIN}.simulator_calibration"
-SIMULATOR_CALIBRATION_STORAGE_VERSION: Final = 1
-#: The heaters' own records of their statuses, for the calibration: a
-#: directory per config entry under `.storage/nwp500/`.
-SIMULATOR_RECORD_DIRECTORY: Final = "simulator_record"
-
-
-def simulator_record_directory(hass: HomeAssistant, entry_id: str) -> Path:
-    """Where a config entry's heaters' records are kept."""
-    return Path(
-        hass.config.path(
-            STORAGE_DIR, DOMAIN, SIMULATOR_RECORD_DIRECTORY, entry_id
-        )
-    )
-
-
-def simulator_heater_record_directory(
-    hass: HomeAssistant, entry_id: str, mac_address: str
-) -> Path:
-    """Where one heater's record is kept."""
-    slug = "".join(ch for ch in mac_address.lower() if ch.isalnum())
-    return simulator_record_directory(hass, entry_id) / slug
-
 
 # The simulator's entities an earlier version made, by domain and key
 # (unique ID `<mac>_simulator_<key>`): removed when it starts. Bath ready
@@ -362,11 +328,3 @@ def simulator_device_options(entry: Any, mac_address: str) -> dict[str, Any]:
     """The simulator's options for one heater."""
     devices = entry.options.get(CONF_SIMULATOR) or {}
     return dict(devices.get(mac_address) or {})
-
-
-def simulator_feature(entry: Any) -> Any | None:
-    """Return the running simulator for an entry, or None.
-
-    None too for an entry not loaded; typed loosely, as `control_feature`.
-    """
-    return getattr(getattr(entry, "runtime_data", None), "simulator", None)

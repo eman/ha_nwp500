@@ -12,6 +12,7 @@ from homeassistant.components.repairs import (
     RepairsFlowResult,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from .restart_required import ISSUE_RESTART_REQUIRED
 
@@ -24,7 +25,18 @@ class RestartRequiredFlow(ConfirmRepairFlow):
     ) -> RepairsFlowResult:
         """Restart on confirming; until then, ask."""
         if user_input is not None:
-            await self.hass.services.async_call("homeassistant", "restart")
+            # Blocking: Home Assistant refuses to restart with an invalid
+            # configuration, and the issue must then stay. It returns once
+            # the restart is scheduled, not once it is done.
+            try:
+                await self.hass.services.async_call(
+                    "homeassistant", "restart", blocking=True
+                )
+            except HomeAssistantError as err:
+                return self.async_abort(
+                    reason="restart_failed",
+                    description_placeholders={"error": str(err)},
+                )
             return self.async_create_entry(data={})
         return await super().async_step_confirm()
 

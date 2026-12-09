@@ -36,6 +36,22 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
 from .restart_required import ISSUE_RESTART_REQUIRED, StaleSdk, stale_sdk
+from .stored import (
+    CONF_CONTROL_ENABLED,
+    CONF_SIMULATOR_ENABLED,
+    CONTROL_UNIQUE_ID_MARKER,
+    DOMAIN,
+    ISSUE_CONTROL_PLAN_ENTITY_MISSING,
+    ISSUE_CONTROL_START_FAILED,
+    ISSUE_SIMULATOR_START_FAILED,
+    SIMULATOR_CALIBRATION_STORAGE_KEY,
+    SIMULATOR_CALIBRATION_STORAGE_VERSION,
+    SIMULATOR_UNIQUE_ID_MARKER,
+    control_storage_key,
+    simulator_feature,
+    simulator_heater_record_directory,
+    simulator_record_directory,
+)
 
 # Another integration (Home Assistant Cloud) can hold another awscrt than
 # the one Home Assistant installed for nwp500-python while it was starting.
@@ -48,27 +64,13 @@ _STALE_SDK: Final[StaleSdk | None] = stale_sdk()
 if TYPE_CHECKING or _STALE_SDK is None:
     from . import simulator_ws
     from .const import (
-        CONF_CONTROL_ENABLED,
-        CONF_SIMULATOR_ENABLED,
-        CONTROL_UNIQUE_ID_MARKER,
-        DOMAIN,
-        ISSUE_CONTROL_PLAN_ENTITY_MISSING,
-        ISSUE_CONTROL_START_FAILED,
         ISSUE_SIMULATOR_INSTALL_FAILED,
         ISSUE_SIMULATOR_PACKAGES_MISSING,
-        ISSUE_SIMULATOR_START_FAILED,
-        SIMULATOR_CALIBRATION_STORAGE_KEY,
-        SIMULATOR_CALIBRATION_STORAGE_VERSION,
         SIMULATOR_HEATER_ENTITIES,
         SIMULATOR_RETIRED_ENTITIES,
-        SIMULATOR_UNIQUE_ID_MARKER,
         control_enabled,
         control_feature,
-        control_storage_key,
         simulator_enabled,
-        simulator_feature,
-        simulator_heater_record_directory,
-        simulator_record_directory,
         simulator_started_signal,
     )
     from .coordinator import (
@@ -77,8 +79,6 @@ if TYPE_CHECKING or _STALE_SDK is None:
         NWP500DataUpdateCoordinator,
     )
     from .services import async_setup_services
-else:
-    from .restart_required import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
