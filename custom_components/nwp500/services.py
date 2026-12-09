@@ -5,6 +5,8 @@ an action for a heater that is not loaded says so.
 """
 
 import logging
+from collections.abc import Callable, Coroutine, Mapping
+from functools import wraps
 from typing import TYPE_CHECKING, Any, Final, cast
 
 if TYPE_CHECKING:
@@ -15,6 +17,7 @@ if TYPE_CHECKING:
     import probatio as vol
 else:
     import voluptuous as vol
+from homeassistant.auth.permissions.const import CAT_ENTITIES, POLICY_CONTROL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     ATTR_DEVICE_ID,
@@ -31,6 +34,8 @@ from homeassistant.core import (
 from homeassistant.exceptions import (
     HomeAssistantError,
     ServiceValidationError,
+    Unauthorized,
+    UnknownUser,
 )
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -1385,16 +1390,108 @@ _SERVICES: Final[tuple[tuple[str, str, Any], ...]] = (
 )
 
 
+def _heater_entities(
+    hass: HomeAssistant, data: Mapping[str, Any]
+) -> set[str] | None:
+    """The entities a user must control to act on the call's heater.
+
+    The entity the call names, and the water heater entity of its heater;
+    None for a target that is no heater of the integration's. With no
+    target (a simulator document alone), every heater: a user controlling
+    any of them may run it, as `verify_domain_control` lets them.
+    """
+    registry = er.async_get(hass)
+    entity_id: str | None = data.get(ATTR_ENTITY_ID)
+    device_id: str | None = data.get(ATTR_DEVICE_ID)
+    if not entity_id and not device_id:
+        return {
+            entry.entity_id
+            for entry in registry.entities.values()
+            if entry.platform == DOMAIN and entry.domain == "water_heater"
+        }
+    named: set[str] = set()
+    if entity_id:
+        entity_entry = registry.async_get(entity_id)
+        if entity_entry is None or entity_entry.platform != DOMAIN:
+            return None
+        named.add(entity_id)
+        device_id = entity_entry.device_id
+    heaters = (
+        {
+            entry.entity_id
+            for entry in er.async_entries_for_device(registry, device_id)
+            if entry.platform == DOMAIN and entry.domain == "water_heater"
+        }
+        if device_id
+        else set()
+    )
+    if not heaters:
+        return None
+    return named | heaters
+
+
+async def _async_check_control(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Refuse a user who may not control the heater the call acts on.
+
+    Home Assistant checks this for an entity's own actions, not for an
+    integration's: a read-only user, refused `water_heater.set_temperature`,
+    could otherwise clear the heater's schedule here. A call no user made
+    (an automation, a script) is the system's own, and goes ahead.
+
+    For a target, the user must control the entity named and the heater's
+    water heater entity, as the simulator's websocket asks them to read
+    both. With none, controlling any heater will do.
+    """
+    if (user_id := call.context.user_id) is None:
+        return
+    user = await hass.auth.async_get_user(user_id)
+    if user is None:
+        raise UnknownUser(
+            context=call.context, permission=POLICY_CONTROL, user_id=user_id
+        )
+    if user.is_admin or user.permissions.access_all_entities(POLICY_CONTROL):
+        return
+    targeted = bool(
+        call.data.get(ATTR_ENTITY_ID) or call.data.get(ATTR_DEVICE_ID)
+    )
+    entities = _heater_entities(hass, call.data)
+    if entities and (all if targeted else any)(
+        user.permissions.check_entity(entity_id, POLICY_CONTROL)
+        for entity_id in entities
+    ):
+        return
+    raise Unauthorized(
+        context=call.context,
+        user_id=user_id,
+        permission=POLICY_CONTROL,
+        perm_category=CAT_ENTITIES,
+    )
+
+
+def _controlled(
+    hass: HomeAssistant,
+    action: Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]],
+) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
+    """`action`, for a user who may control its heater (`_async_check_control`)."""
+
+    @wraps(action)
+    async def checked(call: ServiceCall) -> ServiceResponse:
+        await _async_check_control(hass, call)
+        return await action(call)
+
+    return checked
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the integration's actions."""
+    """Register the integration's actions, each for who may control its heater."""
     handler = NWP500ServiceHandler(hass)
 
     for service_name, handler_attr, schema in _SERVICES:
         hass.services.async_register(
             DOMAIN,
             service_name,
-            getattr(handler, handler_attr),
+            _controlled(hass, getattr(handler, handler_attr)),
             schema=schema,
             supports_response=(
                 SupportsResponse.ONLY

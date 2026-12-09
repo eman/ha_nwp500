@@ -14,6 +14,12 @@
   'awscrt.io'`. It now sees the old awscrt before importing the library,
   sets up nothing, and raises a repair that restarts Home Assistant, after
   which it loads normally.
+- **The integration's actions now check the caller's permissions.**
+  Home Assistant refuses a read-only user its own water heater actions,
+  but the integration's actions (schedules, TOU, vacation, demand
+  response, the simulator and the rest) ran for any signed-in user. A
+  user now needs control of the heater an action acts on, and of the
+  entity it names; admins, ordinary users and automations are unaffected.
 
 ### Changed
 
