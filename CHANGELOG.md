@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.4. The hot
+  water simulator takes about 15% fewer steps for the same results, which
+  are unchanged. The release also brings security fixes. Its new
+  simulator functions are not used by the integration.
+
 ## [0.23.0] - 2026-12-07
 
 ### Fixed
