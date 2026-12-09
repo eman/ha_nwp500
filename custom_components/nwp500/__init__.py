@@ -10,7 +10,7 @@ import logging
 import shutil
 from functools import partial
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.config_entries import ConfigEntry
@@ -24,6 +24,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import (
+    ConfigEntryError,
     ConfigEntryNotReady,
 )
 from homeassistant.helpers import config_validation as cv
@@ -34,37 +35,50 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from . import simulator_ws
-from .const import (
-    CONF_CONTROL_ENABLED,
-    CONF_SIMULATOR_ENABLED,
-    CONTROL_UNIQUE_ID_MARKER,
-    DOMAIN,
-    ISSUE_CONTROL_PLAN_ENTITY_MISSING,
-    ISSUE_CONTROL_START_FAILED,
-    ISSUE_SIMULATOR_INSTALL_FAILED,
-    ISSUE_SIMULATOR_PACKAGES_MISSING,
-    ISSUE_SIMULATOR_START_FAILED,
-    SIMULATOR_CALIBRATION_STORAGE_KEY,
-    SIMULATOR_CALIBRATION_STORAGE_VERSION,
-    SIMULATOR_HEATER_ENTITIES,
-    SIMULATOR_RETIRED_ENTITIES,
-    SIMULATOR_UNIQUE_ID_MARKER,
-    control_enabled,
-    control_feature,
-    control_storage_key,
-    simulator_enabled,
-    simulator_feature,
-    simulator_heater_record_directory,
-    simulator_record_directory,
-    simulator_started_signal,
-)
-from .coordinator import (
-    NWP500ConfigEntry,
-    NWP500Data,
-    NWP500DataUpdateCoordinator,
-)
-from .services import async_setup_services
+from .restart_required import ISSUE_RESTART_REQUIRED, StaleSdk, stale_sdk
+
+# Another integration (Home Assistant Cloud) can hold another awscrt than
+# the one Home Assistant installed for nwp500-python while it was starting.
+# nwp500-python would then import a mix of the two and fail; only a restart
+# helps, so with such an awscrt nothing that imports nwp500-python is
+# imported, and set-up only raises the repair that restarts
+# (restart_required).
+_STALE_SDK: Final[StaleSdk | None] = stale_sdk()
+
+if TYPE_CHECKING or _STALE_SDK is None:
+    from . import simulator_ws
+    from .const import (
+        CONF_CONTROL_ENABLED,
+        CONF_SIMULATOR_ENABLED,
+        CONTROL_UNIQUE_ID_MARKER,
+        DOMAIN,
+        ISSUE_CONTROL_PLAN_ENTITY_MISSING,
+        ISSUE_CONTROL_START_FAILED,
+        ISSUE_SIMULATOR_INSTALL_FAILED,
+        ISSUE_SIMULATOR_PACKAGES_MISSING,
+        ISSUE_SIMULATOR_START_FAILED,
+        SIMULATOR_CALIBRATION_STORAGE_KEY,
+        SIMULATOR_CALIBRATION_STORAGE_VERSION,
+        SIMULATOR_HEATER_ENTITIES,
+        SIMULATOR_RETIRED_ENTITIES,
+        SIMULATOR_UNIQUE_ID_MARKER,
+        control_enabled,
+        control_feature,
+        control_storage_key,
+        simulator_enabled,
+        simulator_feature,
+        simulator_heater_record_directory,
+        simulator_record_directory,
+        simulator_started_signal,
+    )
+    from .coordinator import (
+        NWP500ConfigEntry,
+        NWP500Data,
+        NWP500DataUpdateCoordinator,
+    )
+    from .services import async_setup_services
+else:
+    from .restart_required import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,6 +108,12 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the NWP500 integration domain (once, before any config entries)."""
+    if _STALE_SDK is not None:
+        from .restart_required import async_report
+
+        async_report(hass, _STALE_SDK)
+        return True
+
     # The simulator's modelled path for charts: registered whether or not
     # the simulator is on, it answers for each heater it runs for.
     simulator_ws.async_register(hass)
@@ -199,6 +219,15 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: NWP500ConfigEntry
 ) -> bool:
     """Set up NWP500 from a config entry."""
+    if _STALE_SDK is not None:
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key=ISSUE_RESTART_REQUIRED,
+            translation_placeholders={
+                "loaded": _STALE_SDK.loaded,
+                "installed": _STALE_SDK.installed,
+            },
+        )
     # Unit system is determined by the coordinator from the HA configuration
     # and passed into NavienAuthClient/NavienAPIClient/MQTT. No unit handling
     # is configured directly in this setup function.
