@@ -1579,6 +1579,9 @@
     },
     "simulator_calibration_failed": {
       "message": "The simulator couldn't be calibrated: {reason}."
+    },
+    "restart_required": {
+      "message": "awscrt was updated from {loaded} to {installed} while Home Assistant was starting. Restart Home Assistant to finish the update."
     }
   },
   "selector": {
@@ -1616,6 +1619,20 @@
     "control_plan_entity_missing": {
       "title": "External control's plan entity is missing",
       "description": "External control reads its plans from {entity_id}, which Home Assistant doesn't have. Until it is back, the plan in force stays in force and no new plan is taken. If your scheduler's plan entity has a new name, choose it under External control in the integration's options."
+    },
+    "restart_required": {
+      "title": "Restart Home Assistant to finish updating NWP500",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant to finish updating NWP500",
+            "description": "While Home Assistant was starting, it installed version {installed} of awscrt, the AWS library the NWP500 integration connects with. Another integration had already loaded version {loaded}, and a running Home Assistant can't switch to the new one, so the NWP500 integration isn't set up. Submit to restart Home Assistant; it loads version {installed} and sets the integration up."
+          }
+        },
+        "abort": {
+          "restart_failed": "Home Assistant didn't restart: {error}"
+        }
+      }
     }
   }
 }

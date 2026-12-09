@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Updating no longer leaves the integration failing to import until a
+  second restart.** Home Assistant installs this integration's
+  requirements while it starts, after Home Assistant Cloud, which imports
+  the AWS library awscrt (through botocore). When an update changed
+  awscrt's version, as nwp500-python 9.14.4 does for installs on awscrt
+  0.36.1, the integration imported a mix of the old and new awscrt and
+  failed with `cannot import name 'ExponentialBackoffJitterMode' from
+  'awscrt.io'`. It now sees the old awscrt before importing the library,
+  sets up nothing, and raises a repair that restarts Home Assistant, after
+  which it loads normally.
+
 ### Changed
 
 - **Library Dependency: nwp500-python**: Upgraded to 9.14.4. The hot
