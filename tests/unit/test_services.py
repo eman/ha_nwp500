@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import ServiceCall
+from homeassistant.core import Context, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.nwp500.const import (
@@ -54,6 +54,16 @@ from custom_components.nwp500.services import (
     async_setup_services,
     validate_reservation_temperature,
 )
+
+
+def _system_call() -> MagicMock:
+    """A call no user made, as an automation's: its permissions unchecked.
+
+    Who may call an action is `test_service_permissions`'s.
+    """
+    call = MagicMock(spec=ServiceCall)
+    call.context = Context()
+    return call
 
 
 def _echoed_writes(lock: asyncio.Lock | None = None) -> AsyncMock:
@@ -105,7 +115,7 @@ def mock_device_registry():
 @pytest.fixture
 def mock_service_call():
     """Create a mock service call."""
-    call = MagicMock(spec=ServiceCall)
+    call = _system_call()
     call.data = {}
     return call
 
@@ -226,7 +236,7 @@ class TestReservationServices:
         assert set_reservation_handler is not None
 
         # Create service call
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -306,7 +316,7 @@ class TestReservationServices:
         assert set_reservation_handler is not None
 
         # Create service call
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -368,7 +378,7 @@ class TestReservationServices:
                 set_reservation_handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -404,7 +414,7 @@ class TestReservationServices:
                 set_reservation_handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -466,7 +476,7 @@ class TestReservationServices:
                 set_reservation_handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -514,7 +524,7 @@ class TestReservationServices:
                 clear_handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
 
         await clear_handler(call)
@@ -548,7 +558,7 @@ class TestReservationServices:
                 request_handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
 
         await request_handler(call)
@@ -594,7 +604,7 @@ class TestReservationServices:
             }
         ]
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_RESERVATIONS: reservations,
@@ -631,7 +641,7 @@ class TestReservationWritesAreConfirmed:
             for c in mock_hass.services.async_register.call_args_list
             if c[0][1] == "update_reservations"
         )
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_RESERVATIONS: entries or [{**self.ENTRY, "param": 120}],
@@ -726,7 +736,7 @@ class TestReservationWritesAreConfirmed:
                 request_handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "unknown_device"}
 
         from homeassistant.exceptions import ServiceValidationError
@@ -771,7 +781,7 @@ class TestTouAndVacationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", ATTR_DAYS: 7}
         await handler(call)
 
@@ -794,7 +804,7 @@ class TestTouAndVacationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", ATTR_DAYS: 3}
         with pytest.raises(
             HomeAssistantError, match="Failed to set vacation days"
@@ -830,7 +840,7 @@ class TestTouAndVacationServices:
             "price_max": 100,
             "decimal_point": 2,
         }
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_PERIODS: [period],
@@ -884,7 +894,7 @@ class TestTouAndVacationServices:
             "price_max": 1,
             "decimal_point": 0,
         }
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_PERIODS: [period],
@@ -911,7 +921,7 @@ class TestTouAndVacationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -936,7 +946,7 @@ class TestTouAndVacationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         with pytest.raises(HomeAssistantError, match="Failed to request TOU"):
             await handler(call)
@@ -973,7 +983,7 @@ class TestDemandResponseAndRecirculationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -995,7 +1005,7 @@ class TestDemandResponseAndRecirculationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         with pytest.raises(
             HomeAssistantError, match="Failed to enable demand response"
@@ -1017,7 +1027,7 @@ class TestDemandResponseAndRecirculationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -1039,7 +1049,7 @@ class TestDemandResponseAndRecirculationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         with pytest.raises(
             HomeAssistantError, match="Failed to disable demand response"
@@ -1061,7 +1071,7 @@ class TestDemandResponseAndRecirculationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -1083,7 +1093,7 @@ class TestDemandResponseAndRecirculationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         with pytest.raises(
             HomeAssistantError, match="Failed to reset air filter"
@@ -1105,7 +1115,7 @@ class TestDemandResponseAndRecirculationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", "mode": 2}
         await handler(call)
 
@@ -1127,7 +1137,7 @@ class TestDemandResponseAndRecirculationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", "mode": 1}
         with pytest.raises(
             HomeAssistantError, match="Failed to set recirculation mode"
@@ -1149,7 +1159,7 @@ class TestDemandResponseAndRecirculationServices:
                 break
 
         assert handler is not None
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -1171,7 +1181,7 @@ class TestDemandResponseAndRecirculationServices:
                 handler = call[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         with pytest.raises(
             HomeAssistantError, match="Failed to trigger recirculation"
@@ -1206,7 +1216,7 @@ class TestDemandResponseAndRecirculationServices:
             for c in mock_hass.services.async_register.call_args_list
             if c[0][1] == service
         )
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", **data}
 
         if supported is False:
@@ -1427,7 +1437,7 @@ class TestSetReservationRefusesUnfetchedWrite:
 
     @staticmethod
     def _call():
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -1528,7 +1538,7 @@ class TestSetReservationPreservesGlobalSwitch:
                 handler = registered[0][2]
                 break
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -1569,7 +1579,7 @@ class TestSetReservationPreservesGlobalSwitch:
             for r in mock_hass.services.async_register.call_args_list
             if r[0][1] == SERVICE_SET_RESERVATION
         )
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             ATTR_ENABLED: True,
@@ -1691,7 +1701,7 @@ class TestEnergyUsageService:
         handler = self._handler(mock_hass)
         assert handler is not None
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             ATTR_DEVICE_ID: "device_123",
             "year": 2026,
@@ -1720,7 +1730,7 @@ class TestEnergyUsageService:
         async_setup_services(mock_hass)
         handler = self._handler(mock_hass)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -1742,7 +1752,7 @@ class TestEnergyUsageService:
         async_setup_services(mock_hass)
         handler = self._handler(mock_hass)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
 
         with pytest.raises(HomeAssistantError, match="did not report"):
@@ -1810,7 +1820,7 @@ class TestUnitSystemChangeGuard:
             raising_unit_guard,
         )
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             "device_id": "test_device",
             "enabled": True,
@@ -1840,7 +1850,7 @@ class TestUnitSystemChangeGuard:
             raising_unit_guard,
         )
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {
             "device_id": "test_device",
             "enabled": True,
@@ -1881,7 +1891,7 @@ class TestNwp500Python940Services:
         """A different command from set_vacation_days: mode is untouched."""
         handler = await self._handler(SERVICE_SET_VACATION_DURATION)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", ATTR_DAYS: 12}
         await handler(call)
 
@@ -1893,7 +1903,7 @@ class TestNwp500Python940Services:
     async def test_set_air_filter_life_sends_the_hours(self):
         handler = await self._handler(SERVICE_SET_AIR_FILTER_LIFE)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", "hours": 3000}
         await handler(call)
 
@@ -1905,7 +1915,7 @@ class TestNwp500Python940Services:
     async def test_reset_condenser_fault_sends_the_command(self):
         handler = await self._handler(SERVICE_RESET_CONDENSER_FAULT)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123"}
         await handler(call)
 
@@ -1932,7 +1942,7 @@ class TestNwp500Python940Services:
         self.mock_coordinator.async_send_command = AsyncMock(return_value=False)
         handler = await self._handler(service_name)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", **data}
 
         with pytest.raises(HomeAssistantError, match=message):
@@ -1972,7 +1982,7 @@ class TestNwp500Python940Services:
         )
         handler = await self._handler(SERVICE_GET_ENERGY_USAGE)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", "years": [2026, 2025, 2026]}
         report = await handler(call)
 
@@ -1991,7 +2001,7 @@ class TestNwp500Python940Services:
         )
         handler = await self._handler(SERVICE_GET_ENERGY_USAGE)
 
-        call = MagicMock(spec=ServiceCall)
+        call = _system_call()
         call.data = {ATTR_DEVICE_ID: "device_123", "years": [2026]}
 
         with pytest.raises(HomeAssistantError, match="did not report"):
@@ -2058,7 +2068,7 @@ async def test_an_action_for_a_heater_not_loaded_is_the_callers_mistake(
     device.name = "Garage heater"
     mock_device_registry.async_get.return_value = device
     mock_hass.config_entries.async_entries = MagicMock(return_value=[])
-    call = MagicMock(spec=ServiceCall)
+    call = _system_call()
     call.data = {"device_id": "abc"}
 
     handler = NWP500ServiceHandler(mock_hass)
