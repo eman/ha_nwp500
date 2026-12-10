@@ -20,6 +20,11 @@
   response, the simulator and the rest) ran for any signed-in user. A
   user now needs control of the heater an action acts on, and of the
   entity it names; admins, ordinary users and automations are unaffected.
+- **The simulator's actions refuse a tank of more than 48 layers.** A
+  scenario document could set `params.tank.layers` to any count, and the
+  walk's cost grows much faster than the count: 3000 layers kept one
+  action running for over eight minutes, with every other simulator
+  action waiting. The model's tank has 12.
 
 ### Changed
 

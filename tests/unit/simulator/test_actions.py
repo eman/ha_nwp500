@@ -222,6 +222,37 @@ async def test_a_walk_longer_than_a_week_is_refused(
     assert err.value.translation_key == "simulator_horizon_too_long"
 
 
+async def test_a_tank_of_too_many_layers_is_refused(
+    hass: HomeAssistant, runner: SimulatorRunner
+):
+    # Thousands of layers would hold every simulator action for minutes.
+    document = await snapshot(hass, runner)
+    document["params"]["tank"]["layers"] = 49
+    document["scenario"]["state"].pop("layers_f", None)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await service.async_simulate(
+            hass, runner, scenario=document, use_heater=False
+        )
+
+    assert err.value.translation_key == "simulator_too_many_layers"
+    assert err.value.translation_placeholders == {"layers": "49", "max": "48"}
+
+
+async def test_a_tank_of_the_most_layers_is_walked(
+    hass: HomeAssistant, runner: SimulatorRunner
+):
+    document = await snapshot(hass, runner)
+    document["params"]["tank"]["layers"] = 48
+    document["scenario"]["state"].pop("layers_f", None)
+
+    result = await service.async_simulate(
+        hass, runner, scenario=document, use_heater=False
+    )
+
+    assert result["result"]
+
+
 async def test_the_hours_are_laid_over_the_documents(
     hass: HomeAssistant, runner: SimulatorRunner
 ):
