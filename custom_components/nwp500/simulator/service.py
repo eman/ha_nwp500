@@ -47,6 +47,7 @@ from ..const import (
     CONF_SIMULATOR_SHOWER_GAL,
     DOMAIN,
     MAX_SIMULATE_HOURS,
+    MAX_SIMULATOR_LAYERS,
 )
 from ..control.capabilities import NEAR_TERM_LEAD, WAKE_AFTER, setpoint_range
 from ..control.entries import near_term_minute
@@ -267,6 +268,15 @@ async def async_inputs(
             translation_domain=DOMAIN,
             translation_key="simulator_horizon_too_long",
             translation_placeholders={"hours": str(MAX_SIMULATE_HOURS)},
+        )
+    if built.params.tank.layers > MAX_SIMULATOR_LAYERS:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="simulator_too_many_layers",
+            translation_placeholders={
+                "layers": str(built.params.tank.layers),
+                "max": str(MAX_SIMULATOR_LAYERS),
+            },
         )
     # The heater's layers are its tank now: only for a scenario that
     # starts then, from the heater's state, with its parameters

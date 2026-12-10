@@ -907,3 +907,34 @@ async def test_deleting_a_heater_gone_from_the_account_drops_its_data(
     assert simulator_heater_record_directory(
         hass, entry.entry_id, kept
     ).exists()
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_heater_without_a_mac_keeps_the_others_records(
+    hass: HomeAssistant, tmp_path
+):
+    from custom_components.nwp500 import (
+        async_remove_config_entry_device,
+    )
+    from custom_components.nwp500.const import (
+        simulator_heater_record_directory,
+        simulator_record_directory,
+    )
+
+    hass.config.config_dir = str(tmp_path)
+    entry = MockConfigEntry(domain=DOMAIN, options={})
+    entry.add_to_hass(hass)
+    entry.runtime_data = NWP500Data(MagicMock(data={MAC: {}}))
+    blank = simulator_heater_record_directory(hass, entry.entry_id, "")
+    kept = simulator_heater_record_directory(hass, entry.entry_id, MAC)
+    blank.mkdir(parents=True)
+    kept.mkdir(parents=True)
+
+    assert blank != simulator_record_directory(hass, entry.entry_id)
+    assert await async_remove_config_entry_device(
+        hass, entry, _device(hass, entry, "")
+    )
+    await hass.async_block_till_done()
+
+    assert not blank.exists()
+    assert kept.exists()

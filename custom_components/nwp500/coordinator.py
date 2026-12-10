@@ -470,7 +470,8 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Serialize tokens using the library's to_dict() method
         token_data = tokens.to_dict()
 
-        # Update entry data with tokens (encrypted by HA)
+        # Kept in the entry's data, which Home Assistant stores unencrypted
+        # in .storage, as it does the password.
         new_data = {
             **self.entry.data,
             CONF_TOKEN_DATA: token_data,
@@ -1078,11 +1079,7 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         except InvalidCredentialsError as err:
             # Invalid credentials - trigger reauth flow
-            _LOGGER.error(
-                "Invalid credentials for %s: %s. Starting reauth flow.",
-                email,
-                err,
-            )
+            _LOGGER.error("Invalid credentials: %s. Starting reauth flow.", err)
             await self._async_close_clients()
             # Home Assistant starts the reauth flow and stops retrying: a
             # retry would only sign in again with the rejected password.
@@ -1101,18 +1098,14 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if not err.retriable:
                 # Actual auth failure - Home Assistant starts reauth.
                 _LOGGER.error(
-                    "Authentication failed for %s: %s. Starting reauth flow.",
-                    email,
-                    err,
+                    "Authentication failed: %s. Starting reauth flow.", err
                 )
                 raise ConfigEntryAuthFailed(
                     f"Authentication failed: {err}"
                 ) from err
             # Network error during auth/token refresh - will retry
             _LOGGER.warning(
-                "Network error during authentication for %s (will retry): %s",
-                email,
-                err,
+                "Network error during authentication (will retry): %s", err
             )
             raise UpdateFailed(
                 f"Authentication error: {err}. Will retry on next update cycle."
@@ -1535,18 +1528,17 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """Process device feature update within the event loop."""
         try:
-            _LOGGER.info("Received device feature update for %s", mac_address)
+            _LOGGER.debug("Received device feature update for %s", mac_address)
 
-            # Debug: log feature data structure
+            # Not the controller's serial number: diagnostics leave it out,
+            # and so does the log.
             if hasattr(feature, "model_dump"):
                 feature_dict = feature.model_dump()
-                _LOGGER.info(
+                _LOGGER.debug(
                     "Device feature keys: %s", sorted(feature_dict.keys())
                 )
-                # Log specific fields we're interested in
-                _LOGGER.info(
-                    "Serial: %s, Volume: %s, Controller FW: %s",
-                    feature_dict.get("controller_serial_number"),
+                _LOGGER.debug(
+                    "Volume: %s, Controller FW: %s",
                     feature_dict.get("volume_code"),
                     feature_dict.get("controller_sw_version"),
                 )

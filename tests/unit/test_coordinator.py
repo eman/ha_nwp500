@@ -1719,7 +1719,9 @@ async def test_setup_clients_fails_when_the_account_has_no_devices(
 
 
 @pytest.mark.asyncio
-async def test_invalid_credentials_start_a_reauth_flow(setup_clients_env):
+async def test_invalid_credentials_start_a_reauth_flow(
+    setup_clients_env, caplog
+):
     """A rejected credential is not retriable, so ask the user to re-auth."""
     from nwp500.exceptions import InvalidCredentialsError
 
@@ -1730,6 +1732,10 @@ async def test_invalid_credentials_start_a_reauth_flow(setup_clients_env):
     # rejected password.
     with pytest.raises(ConfigEntryAuthFailed, match="Authentication failed"):
         await coordinator._setup_clients()
+
+    # Logs end up in issues; the account's email stays out of them.
+    assert "Invalid credentials" in caplog.text
+    assert "test@example.com" not in caplog.text
 
 
 @pytest.mark.asyncio

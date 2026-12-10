@@ -1383,7 +1383,7 @@ async def validate_input(
         # Re-raise our own exceptions
         raise
     except _credential_errors as err:
-        _LOGGER.error("Invalid Navien credentials for %s: %s", email, err)
+        _LOGGER.error("Invalid Navien credentials: %s", err)
         raise InvalidAuth from err
     except _auth_errors as err:
         # Reported as a connection failure, not a bad password. Only
