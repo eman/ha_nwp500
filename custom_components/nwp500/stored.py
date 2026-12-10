@@ -72,9 +72,13 @@ def simulator_record_directory(hass: HomeAssistant, entry_id: str) -> Path:
 def simulator_heater_record_directory(
     hass: HomeAssistant, entry_id: str, mac_address: str
 ) -> Path:
-    """Where one heater's record is kept."""
+    """Where one heater's record is kept.
+
+    Never the entry's own directory: removing a heater with no letters or
+    digits in its MAC address would remove every heater's record.
+    """
     slug = "".join(ch for ch in mac_address.lower() if ch.isalnum())
-    return simulator_record_directory(hass, entry_id) / slug
+    return simulator_record_directory(hass, entry_id) / (slug or "_")
 
 
 def simulator_feature(entry: Any) -> Any | None:

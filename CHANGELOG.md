@@ -25,6 +25,10 @@
   walk's cost grows much faster than the count: 3000 layers kept one
   action running for over eight minutes, with every other simulator
   action waiting. The model's tank has 12.
+- **Deleting a heater whose MAC address is blank no longer deletes the
+  other heaters' simulator records.** Such a heater's record was kept in
+  the folder that holds every heater's record, so removing it removed
+  them all. It now has a folder of its own.
 
 ### Changed
 
