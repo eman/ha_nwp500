@@ -29,6 +29,11 @@
   other heaters' simulator records.** Such a heater's record was kept in
   the folder that holds every heater's record, so removing it removed
   them all. It now has a folder of its own.
+- **The log no longer names the Navien account or the heater's serial
+  number.** A rejected sign-in was logged with the account's email, and
+  each feature update with the controller's serial number, which
+  diagnostics already leave out. The feature update lines are now debug
+  messages.
 
 ### Changed
 

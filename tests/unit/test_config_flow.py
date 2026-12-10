@@ -398,12 +398,16 @@ async def _validate_input_raising(err: Exception):
 
 
 @pytest.mark.asyncio
-async def test_validate_input_invalid_credentials():
+async def test_validate_input_invalid_credentials(caplog):
     """Rejected credentials are reported as invalid auth, not a connection failure."""
     with pytest.raises(InvalidAuth):
         await _validate_input_raising(
             InvalidCredentialsError("Invalid email or password")
         )
+
+    # Logs end up in issues; the account's email stays out of them.
+    assert "Invalid Navien credentials" in caplog.text
+    assert "test@example.com" not in caplog.text
 
 
 @pytest.mark.asyncio
