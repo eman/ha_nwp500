@@ -268,12 +268,6 @@ CONF_SIMULATOR_MIXING_VALVE_F: Final = "mixing_valve_f"
 # second.
 MAX_SIMULATE_HOURS: Final = 168
 
-# The most tank layers a caller's scenario may give (`params.tank.layers`;
-# the model's are 12). A walk's cost grows much faster than its layers:
-# 600 take seconds, 3000 minutes, with every other simulator action
-# waiting.
-MAX_SIMULATOR_LAYERS: Final = 48
-
 # The Repairs issue raised while the simulator is on but failed to start.
 # One issue, worded by why: its packages are missing and Home Assistant
 # installs none, their install failed (retried only after a restart), or
