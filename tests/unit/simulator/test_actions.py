@@ -225,7 +225,8 @@ async def test_a_walk_longer_than_a_week_is_refused(
 async def test_a_tank_of_too_many_layers_is_refused(
     hass: HomeAssistant, runner: SimulatorRunner
 ):
-    # Thousands of layers would hold every simulator action for minutes.
+    # Thousands of layers would hold every simulator action for minutes;
+    # the library refuses more than 48.
     document = await snapshot(hass, runner)
     document["params"]["tank"]["layers"] = 49
     document["scenario"]["state"].pop("layers_f", None)
@@ -235,8 +236,8 @@ async def test_a_tank_of_too_many_layers_is_refused(
             hass, runner, scenario=document, use_heater=False
         )
 
-    assert err.value.translation_key == "simulator_too_many_layers"
-    assert err.value.translation_placeholders == {"layers": "49", "max": "48"}
+    assert err.value.translation_key == "simulator_invalid_scenario"
+    assert "tank.layers" in err.value.translation_placeholders["error"]
 
 
 async def test_a_tank_of_the_most_layers_is_walked(
