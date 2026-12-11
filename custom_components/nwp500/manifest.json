@@ -20,7 +20,7 @@
     "custom_components.nwp500"
   ],
   "requirements": [
-    "nwp500-python==9.14.6"
+    "nwp500-python==9.14.7"
   ],
   "single_config_entry": true,
   "version": "0.23.0"
