@@ -37,15 +37,16 @@
 
 ### Changed
 
-- **Library Dependency: nwp500-python**: Upgraded to 9.14.6. The hot
+- **Library Dependency: nwp500-python**: Upgraded to 9.14.7. The hot
   water simulator's default heat pump map is refitted, with the fan's
   high speed below 59 °F of air, so a heater the simulator has not
   calibrated yet gets somewhat different recovery times and energy; a
-  calibrated heater keeps its own. The simulator also takes about 15%
-  fewer steps, and works out how much hot water is deliverable, and when
-  the tank runs out, faster; neither changes its results. The release
-  also brings security fixes, among them the limit of 48 tank layers
-  above. Its new simulator functions are not used by the integration.
+  calibrated heater keeps its own. The simulator is also faster, with
+  the same results: a busy three-day walk takes about a third of the
+  time it did, and the time-to-ready and next-recovery answers a little
+  over half. The release also brings security fixes, among them the
+  limit of 48 tank layers above. Its new simulator functions are not
+  used by the integration.
 
 ## [0.23.0] - 2026-12-07
 
