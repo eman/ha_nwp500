@@ -287,6 +287,33 @@ async def test_a_supply_probe_needs_the_hot_water_in_use_sensor(
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
+async def test_a_circulation_flow_needs_the_pumps_speed(
+    hass: HomeAssistant, enable_custom_integrations
+):
+    with signed_in():
+        result = await _signed_in(hass, simulator=True)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            _sections(circulation_flow_entity="sensor.pump_flow"),
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {"base": "circulation_flow_needs_speed"}
+        # What was chosen is still there, its section open to fix it.
+        assert (
+            _suggested(result)["circulation_flow_entity"] == "sensor.pump_flow"
+        )
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            _sections(
+                circulation_flow_entity="sensor.pump_flow",
+                circulation_speed_entity="sensor.pump",
+            ),
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
 async def test_the_only_weather_entity_is_suggested_the_first_time(
     hass: HomeAssistant, enable_custom_integrations
 ):

@@ -142,6 +142,7 @@
       "invalid_auth": "Invalid email or password",
       "unknown": "Unexpected error occurred",
       "inlet_needs_demand": "The cold water supply temperature is read only over long draws, which the hot water in use sensor marks: choose that sensor too, or leave the supply probe empty.",
+      "circulation_flow_needs_speed": "The circulation pump's flow is measured on the pump's runs, which its speed marks: choose the pump's speed too, or leave the flow empty.",
       "intent_entity_required": "Choose the entity your scheduler puts its plan on.",
       "reserve_exceeds_limit": "“Schedule entries kept free” (under Schedule size) must be less than the schedule size limit."
     },
@@ -293,6 +294,7 @@
       "reserve_exceeds_limit": "“Schedule entries kept free” (under Schedule size) must be less than the schedule size limit.",
       "simulator_not_loaded": "The integration isn't running, so its water heaters aren't known yet. Turn the simulator on once the integration has loaded.",
       "inlet_needs_demand": "The cold water supply temperature is read only over long draws, which the hot water in use sensor marks: choose that sensor too, or leave the supply probe empty.",
+      "circulation_flow_needs_speed": "The circulation pump's flow is measured on the pump's runs, which its speed marks: choose the pump's speed too, or leave the flow empty.",
       "intent_entity_required": "Choose the entity your scheduler puts its plan on."
     },
     "progress": {

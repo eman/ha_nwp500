@@ -370,6 +370,13 @@ def _simulator_device_errors(options: dict[str, Any]) -> dict[str, str]:
         # The supply probe is read only over long draws, which the hot
         # water in use sensor marks: alone, it is never read.
         return {"base": "inlet_needs_demand"}
+    if (
+        CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY in options
+        and CONF_SIMULATOR_CIRCULATION_ENTITY not in options
+    ):
+        # The flow is measured on the pump's runs, which its speed
+        # marks: alone, it is never read.
+        return {"base": "circulation_flow_needs_speed"}
     return {}
 
 
