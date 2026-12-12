@@ -37,7 +37,13 @@
 
 ### Changed
 
-- **Library Dependency: nwp500-python**: Upgraded to 9.15.0. The hot
+- **Target fan RPM and Current fan RPM are enabled by default.** The
+  simulator's calibration reads the target speed's history to tell which
+  of the fan's two speeds each run was at. With the simulator on, setup
+  also enables Target fan RPM where an earlier version registered it
+  disabled; Current fan RPM stays as it is on an existing install, and
+  can be enabled from the device page.
+- **Library Dependency: nwp500-python**: Upgraded to 9.15.1. The hot
   water simulator's default heat pump map is refitted, with the fan's
   high speed below 59 °F of air, so a heater the simulator has not
   calibrated yet gets somewhat different recovery times and energy; a
@@ -45,8 +51,11 @@
   the same results: a busy three-day walk takes about a third of the
   time it did, and the time-to-ready, next-recovery and forecast answers
   about half or less. The release also brings security fixes, among them
-  the limit of 48 tank layers above. Its new simulator functions and
-  options are not used by the integration.
+  the limit of 48 tank layers above. A calibration now takes the fan's
+  speed in each run from the heater's own report of it rather than from
+  the air temperature, and fits the air temperature the fan runs high
+  under. Its other new simulator functions and options are not used by
+  the integration.
 
 ## [0.23.0] - 2026-12-07
 

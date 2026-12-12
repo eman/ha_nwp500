@@ -111,6 +111,7 @@ async def test_every_input_is_given_to_the_tanks_keeper(
     assert heater.energy_to_setpoint == ids["energy_to_setpoint"]
     assert heater.ambient == ids["ambient_temperature"]
     assert heater.setpoint == ids["dhw_temperature_setting"]
+    assert heater.fan_rpm == ids["target_fan_rpm"]
     # One keeper, holding its history from walk to walk.
     assert runner._keeper() is keeper  # noqa: SLF001
     await stop(hass)

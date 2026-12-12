@@ -336,6 +336,7 @@ SENSOR_DESCRIPTIONS: tuple[NWP500SensorEntityDescription, ...] = (
     ),
     # Fan sensors: enabled by default, so that the speed each run was at
     # is in the recorded history
+    # The simulator reads its history (SIMULATOR_HEATER_ENTITIES).
     NWP500SensorEntityDescription(
         key="target_fan_rpm",
         translation_key="target_fan_rpm",
