@@ -58,6 +58,7 @@ from ..const import (
     CONF_SIMULATOR_AIR_ENTITY,
     CONF_SIMULATOR_BATH_GAL,
     CONF_SIMULATOR_CIRCULATION_ENTITY,
+    CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY,
     CONF_SIMULATOR_DEMAND_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_VOLUME,
@@ -529,6 +530,9 @@ class SimulatorRunner:
             demand=self.options.get(CONF_SIMULATOR_DEMAND_ENTITY),
             circulation_speed=self.options.get(
                 CONF_SIMULATOR_CIRCULATION_ENTITY
+            ),
+            circulation_flow=self.options.get(
+                CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY
             ),
             weather=self.options.get(CONF_SIMULATOR_WEATHER_ENTITY),
         )

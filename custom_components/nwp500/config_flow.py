@@ -35,6 +35,7 @@ from .const import (
     CONF_SIMULATOR_AIR_ENTITY,
     CONF_SIMULATOR_BATH_GAL,
     CONF_SIMULATOR_CIRCULATION_ENTITY,
+    CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY,
     CONF_SIMULATOR_DEMAND_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_VOLUME,
@@ -131,6 +132,7 @@ _SIMULATOR_ENTITIES = (
     CONF_SIMULATOR_INLET_ENTITY,
     CONF_SIMULATOR_DEMAND_ENTITY,
     CONF_SIMULATOR_CIRCULATION_ENTITY,
+    CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_ENTITY,
 )
 _SIZES = (
@@ -187,6 +189,7 @@ _SECTIONS: dict[str, tuple[str, ...]] = {
         CONF_SIMULATOR_DRAW_FLOW_VOLUME,
         CONF_SIMULATOR_INLET_ENTITY,
         CONF_SIMULATOR_CIRCULATION_ENTITY,
+        CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY,
     ),
     SECTION_HOUSEHOLD: (
         CONF_SIMULATOR_BATH_GAL,
@@ -265,6 +268,9 @@ def _simulator_device_schema(
                         vol.Optional(
                             CONF_SIMULATOR_CIRCULATION_ENTITY
                         ): entities("sensor"),
+                        vol.Optional(
+                            CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY
+                        ): entities("sensor", "volume_flow_rate"),
                     }
                 ),
                 {"collapsed": SECTION_HOT_WATER_USE not in open_sections},
@@ -364,6 +370,13 @@ def _simulator_device_errors(options: dict[str, Any]) -> dict[str, str]:
         # The supply probe is read only over long draws, which the hot
         # water in use sensor marks: alone, it is never read.
         return {"base": "inlet_needs_demand"}
+    if (
+        CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY in options
+        and CONF_SIMULATOR_CIRCULATION_ENTITY not in options
+    ):
+        # The flow is measured on the pump's runs, which its speed
+        # marks: alone, it is never read.
+        return {"base": "circulation_flow_needs_speed"}
     return {}
 
 
@@ -1341,7 +1354,7 @@ async def validate_input(
     if not nwp500_available:
         _LOGGER.error(
             "nwp500-python library not installed. Please install with: "
-            'uv pip install "nwp500-python==9.15.1"'
+            'uv pip install "nwp500-python==9.15.2"'
         )
         raise CannotConnect("nwp500-python library not available")
 

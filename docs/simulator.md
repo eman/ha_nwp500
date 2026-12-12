@@ -80,6 +80,7 @@ measures.
 | Cold water supply temperature | With the hot water in use sensor, the mains' temperature, read from a probe on the cold supply over the last 72 hours' long draws | The library's default inlet |
 | Hot water in use | A binary sensor on while the household draws hot water, its circulation's water not counted: whether water is being drawn now, and which of the supply probe's readings are long draws | No draw now, and no mains' temperature from the probe |
 | Circulation pump speed | The circulation's runs, left out of the supply probe's long draws | No runs left out: the probe and the hot water in use sensor still give the mains' temperature. A pump configured whose history can't be read gives none |
+| Circulation pump flow | The flow the pump reads while it runs. A calibration measures the circulation's flow on the pump's runs over the history's last 14 days. Needs the pump's speed | The library's default flow for a circulation run |
 | Hot water draw flow | The household's hot water draw flow now, the circulation's water not in it, and 0 while nothing is drawn: the tank's layers (below) | No layers: the tank is judged from its two probes |
 | What the draw flow counts | Delivered water, measured at the taps after any mixing valve, or tank water, measured on the heater's hot outlet before the valve (the library's `flow_volume`). A tank-water gallon takes the tank's water one for one; a delivered one takes the valve's share of it | Delivered water |
 | Bath size, shower size | The hot water a bath and a shower take, in Home Assistant's volume unit. A top-up of a filled bath is a fill like any other: it is counted as a bath | The library's bath (28.7 gal, 109 L: the larger of two metered hot-only fills of one household's bath) and shower (12 gal, 45 L, assumed), which `defaults_used` names |
@@ -154,7 +155,8 @@ days, without raising the recorder's retention for everything else:
   library's history format (`nwp500.status_history`, as
   `nwp-cli simulate record` writes it), the heater's address left out.
 - **The simulator's inputs:** each change of its air sensor, humidity,
-  demand and circulation pump, as the recorder would keep it.
+  demand and circulation pump's speed and flow, as the recorder would
+  keep it.
 
 It is written every 15 minutes and when the simulator stops, a gzipped
 file per series per day, under
@@ -181,8 +183,8 @@ which, and the report why.
   lower temperature, Last status and the others the simulator reads,
   which it enables), as far back as the recorder keeps it, up to 60 days
   (`sim_calibrate.calibrate_changes`). Either way with the simulator's
-  air sensor, humidity, demand and circulation pump over the same span,
-  from the same source. The fan's speed in each run comes from the
+  air sensor, humidity, demand and circulation pump's speed and flow
+  over the same span, from the same source. The fan's speed in each run comes from the
   heater's statuses in the record, and from the Target fan RPM entity in
   the recorder; where neither has it, the library goes by the air.
 - **Each time after the first,** the library refines the parameters kept

@@ -64,14 +64,16 @@
               "draw_flow_entity": "Hot water draw flow",
               "draw_flow_volume": "What the draw flow counts",
               "inlet_entity": "Cold water supply temperature",
-              "circulation_speed_entity": "Circulation pump speed"
+              "circulation_speed_entity": "Circulation pump speed",
+              "circulation_flow_entity": "Circulation pump flow"
             },
             "data_description": {
               "demand_entity": "A binary sensor that is on while the household draws hot water, its circulation's water not counted. It says when water is being drawn, and which of the supply probe's readings are long draws.",
               "draw_flow_entity": "The household's hot water draw flow now, the circulation's water not in it, and 0 while nothing is drawn. With it, the simulator replays the heater's recorded history and the flow's through the tank's layers, so its hot water reads what is left, not only what the tank's probes show. It must be recorded.",
               "draw_flow_volume": "Delivered water, the default, for a flow measured at the taps, after any mixing valve. Tank water for a flow measured on the heater's hot outlet, before the valve: each gallon then takes the tank's water one for one.",
               "inlet_entity": "A temperature probe on the cold water supply. Needs the hot water in use sensor: the simulator reads the mains' temperature from the probe over long draws, which that sensor marks.",
-              "circulation_speed_entity": "The hot water circulation pump's speed. Its runs are left out of the supply probe's long draws."
+              "circulation_speed_entity": "The hot water circulation pump's speed. Its runs are left out of the supply probe's long draws.",
+              "circulation_flow_entity": "The flow the circulation pump reads while it runs. Needs the pump's speed: a calibration measures the circulation's flow on the pump's recent runs, in place of the default."
             }
           },
           "household": {
@@ -140,6 +142,7 @@
       "invalid_auth": "Invalid email or password",
       "unknown": "Unexpected error occurred",
       "inlet_needs_demand": "The cold water supply temperature is read only over long draws, which the hot water in use sensor marks: choose that sensor too, or leave the supply probe empty.",
+      "circulation_flow_needs_speed": "The circulation pump's flow is measured on the pump's runs, which its speed marks: choose the pump's speed too, or leave the flow empty.",
       "intent_entity_required": "Choose the entity your scheduler puts its plan on.",
       "reserve_exceeds_limit": "“Schedule entries kept free” (under Schedule size) must be less than the schedule size limit."
     },
@@ -220,14 +223,16 @@
               "draw_flow_entity": "Hot water draw flow",
               "draw_flow_volume": "What the draw flow counts",
               "inlet_entity": "Cold water supply temperature",
-              "circulation_speed_entity": "Circulation pump speed"
+              "circulation_speed_entity": "Circulation pump speed",
+              "circulation_flow_entity": "Circulation pump flow"
             },
             "data_description": {
               "demand_entity": "A binary sensor that is on while the household draws hot water, its circulation's water not counted. It says when water is being drawn, and which of the supply probe's readings are long draws.",
               "draw_flow_entity": "The household's hot water draw flow now, the circulation's water not in it, and 0 while nothing is drawn. With it, the simulator replays the heater's recorded history and the flow's through the tank's layers, so its hot water reads what is left, not only what the tank's probes show. It must be recorded.",
               "draw_flow_volume": "Delivered water, the default, for a flow measured at the taps, after any mixing valve. Tank water for a flow measured on the heater's hot outlet, before the valve: each gallon then takes the tank's water one for one.",
               "inlet_entity": "A temperature probe on the cold water supply. Needs the hot water in use sensor: the simulator reads the mains' temperature from the probe over long draws, which that sensor marks.",
-              "circulation_speed_entity": "The hot water circulation pump's speed. Its runs are left out of the supply probe's long draws."
+              "circulation_speed_entity": "The hot water circulation pump's speed. Its runs are left out of the supply probe's long draws.",
+              "circulation_flow_entity": "The flow the circulation pump reads while it runs. Needs the pump's speed: a calibration measures the circulation's flow on the pump's recent runs, in place of the default."
             }
           },
           "household": {
@@ -289,6 +294,7 @@
       "reserve_exceeds_limit": "“Schedule entries kept free” (under Schedule size) must be less than the schedule size limit.",
       "simulator_not_loaded": "The integration isn't running, so its water heaters aren't known yet. Turn the simulator on once the integration has loaded.",
       "inlet_needs_demand": "The cold water supply temperature is read only over long draws, which the hot water in use sensor marks: choose that sensor too, or leave the supply probe empty.",
+      "circulation_flow_needs_speed": "The circulation pump's flow is measured on the pump's runs, which its speed marks: choose the pump's speed too, or leave the flow empty.",
       "intent_entity_required": "Choose the entity your scheduler puts its plan on."
     },
     "progress": {

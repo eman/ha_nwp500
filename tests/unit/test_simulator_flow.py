@@ -233,6 +233,7 @@ async def test_setting_up_takes_the_hot_water_inputs(
                 inlet_entity="sensor.supply",
                 demand_entity="binary_sensor.demand",
                 circulation_speed_entity="sensor.pump",
+                circulation_flow_entity="sensor.pump_flow",
                 weather_entity="weather.home",
                 draw_flow_entity="sensor.draw_flow",
                 draw_flow_volume="tank",
@@ -247,6 +248,7 @@ async def test_setting_up_takes_the_hot_water_inputs(
         "inlet_entity": "sensor.supply",
         "demand_entity": "binary_sensor.demand",
         "circulation_speed_entity": "sensor.pump",
+        "circulation_flow_entity": "sensor.pump_flow",
         "weather_entity": "weather.home",
         "draw_flow_entity": "sensor.draw_flow",
         "draw_flow_volume": "tank",
@@ -279,6 +281,33 @@ async def test_a_supply_probe_needs_the_hot_water_in_use_sensor(
             _sections(
                 inlet_entity="sensor.supply",
                 demand_entity="binary_sensor.demand",
+            ),
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_a_circulation_flow_needs_the_pumps_speed(
+    hass: HomeAssistant, enable_custom_integrations
+):
+    with signed_in():
+        result = await _signed_in(hass, simulator=True)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            _sections(circulation_flow_entity="sensor.pump_flow"),
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {"base": "circulation_flow_needs_speed"}
+        # What was chosen is still there, its section open to fix it.
+        assert (
+            _suggested(result)["circulation_flow_entity"] == "sensor.pump_flow"
+        )
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            _sections(
+                circulation_flow_entity="sensor.pump_flow",
+                circulation_speed_entity="sensor.pump",
             ),
         )
 
