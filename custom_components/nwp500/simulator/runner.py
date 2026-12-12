@@ -575,6 +575,7 @@ class SimulatorRunner:
             energy_to_setpoint=entity("sensor", "energy_to_setpoint"),
             ambient=entity("sensor", "ambient_temperature"),
             setpoint=entity("sensor", "dhw_temperature_setting"),
+            fan_rpm=entity("sensor", "target_fan_rpm"),
         )
 
     def _keeper(self) -> HomeAssistantTank | None:

@@ -303,6 +303,7 @@ SIMULATOR_HEATER_ENTITIES: Final = (
     ("sensor", "energy_to_setpoint"),
     ("sensor", "ambient_temperature"),
     ("sensor", "dhw_temperature_setting"),
+    ("sensor", "target_fan_rpm"),
 )
 
 

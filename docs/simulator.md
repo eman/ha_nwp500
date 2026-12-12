@@ -182,7 +182,9 @@ which, and the report why.
   which it enables), as far back as the recorder keeps it, up to 60 days
   (`sim_calibrate.calibrate_changes`). Either way with the simulator's
   air sensor, humidity, demand and circulation pump over the same span,
-  from the same source.
+  from the same source. The fan's speed in each run comes from the
+  heater's statuses in the record, and from the Target fan RPM entity in
+  the recorder; where neither has it, the library goes by the air.
 - **Each time after the first,** the library refines the parameters kept
   from before (its `keep_better`). It refits on the history read, holds
   the latest of that history out, and each group of terms takes the refit
@@ -289,7 +291,8 @@ the tank, not only what its two probes show.
 - **The heater's entities it reads are enabled.** With the simulator on,
   setup enables each of the heater's entities it reads the history of
   that the integration disabled by default (Ambient temperature, DHW
-  target temperature, HP lower off temperature setting): a disabled
+  target temperature, HP lower off temperature setting, and Target fan
+  RPM where an earlier version registered it disabled): a disabled
   entity records nothing. One you disabled stays disabled, and the
   simulator does without it. Home Assistant reloads the integration once
   after enabling them.
