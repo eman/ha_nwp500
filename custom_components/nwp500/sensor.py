@@ -334,20 +334,19 @@ SENSOR_DESCRIPTIONS: tuple[NWP500SensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfVolume.GALLONS,
         entity_registry_enabled_default=False,
     ),
-    # Fan sensors
+    # Fan sensors: enabled by default, so that the speed each run was at
+    # is in the recorded history
     NWP500SensorEntityDescription(
         key="target_fan_rpm",
         translation_key="target_fan_rpm",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="RPM",
-        entity_registry_enabled_default=False,
     ),
     NWP500SensorEntityDescription(
         key="current_fan_rpm",
         translation_key="current_fan_rpm",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="RPM",
-        entity_registry_enabled_default=False,
     ),
     # Vacation sensors
     NWP500SensorEntityDescription(

@@ -109,9 +109,10 @@ Most sensors are **disabled by default**. Enable them from the device page in Ho
 | Control     | Water Heater entity                                            | Yes                |
 | Temperature | Tank & DHW temperatures                                        | Yes                |
 | Power       | Current power & energy status                                  | Yes                |
+| Fan         | Target & current fan RPM                                       | Yes                |
 | Status      | Error codes & basic status                                     | Yes                |
 | Energy      | Lifetime heat pump & heating element energy                    | Yes                |
-| Diagnostics | Compressor temps, fan RPM, flow rates, refrigerant pressures   | No                 |
+| Diagnostics | Compressor temps, flow rates, refrigerant pressures            | No                 |
 | Lifetime    | Run times, start counts, fault event counts, days installed    | No                 |
 | Internal    | EEV steps, mixing rates, component status                      | No                 |
 | Safety      | Leak detection, freeze protection, scald warnings              | No                 |
