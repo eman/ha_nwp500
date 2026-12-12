@@ -1359,3 +1359,17 @@ def test_flow_sensors_are_volume_flow_rates_in_ha_units(
     mock_coordinator.get_field_unit_safe = MagicMock(return_value=library_unit)
     sensor = NWP500Sensor(mock_coordinator, mac, mock_device, desc)
     assert sensor.native_unit_of_measurement == unit
+
+
+@pytest.mark.parametrize("key", ["target_fan_rpm", "current_fan_rpm"])
+def test_fan_rpm_sensors_are_enabled_by_default(key: str) -> None:
+    """The fan's speed is recorded on a new install without a step.
+
+    A disabled entity records nothing, and the speed each run was at
+    cannot be told afterwards without that history.
+    """
+    from custom_components.nwp500.sensor import SENSOR_DESCRIPTIONS
+
+    (desc,) = [d for d in SENSOR_DESCRIPTIONS if d.key == key]
+
+    assert desc.entity_registry_enabled_default is True
