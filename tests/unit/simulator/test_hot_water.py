@@ -44,6 +44,7 @@ ALL_INPUTS = {
     "inlet_entity": "sensor.supply",
     "demand_entity": "binary_sensor.demand",
     "circulation_speed_entity": "sensor.pump",
+    "circulation_flow_entity": "sensor.pump_flow",
     "bath_gal": 30.0,
     "shower_gal": 12.0,
 }
@@ -85,6 +86,7 @@ async def test_the_heater_alone_answers_for_its_hot_water(
     assert entities.inlet is None
     assert entities.demand is None
     assert entities.circulation_speed is None
+    assert entities.circulation_flow is None
     assert inputs.drawing is False
     assert answer.readiness is not None
     # The library's own answer from the heater's state.
@@ -109,6 +111,7 @@ async def test_every_input_configured_is_passed_through(
     assert entities.inlet == "sensor.supply"
     assert entities.demand == "binary_sensor.demand"
     assert entities.circulation_speed == "sensor.pump"
+    assert entities.circulation_flow == "sensor.pump_flow"
     answer = runner.answer
     assert answer is not None
     # The walk's own start: a second's tick between the two moves the

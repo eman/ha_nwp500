@@ -287,6 +287,7 @@ class SimulatorCalibration:
             humidity=entities.humidity,
             demand=entities.demand,
             circulation_speed=entities.circulation_speed,
+            circulation_flow=entities.circulation_flow,
         )
         calibrate: Callable[[], sim_calibrate.Calibrated]
         try:

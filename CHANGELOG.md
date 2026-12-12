@@ -35,6 +35,15 @@
   diagnostics already leave out. The feature update lines are now debug
   messages.
 
+### Added
+
+- **Circulation pump flow, a new simulator option.** Under Hot water
+  use, beside the pump's speed: the flow the circulation pump reads
+  while it runs. With it, a calibration measures the circulation's flow
+  on the pump's runs over the last 14 days of history, in place of the
+  library's default, and its report has a "Circulation's flow (gal/min)"
+  line. Without it nothing changes.
+
 ### Changed
 
 - **Target fan RPM and Current fan RPM are enabled by default.** The
@@ -43,7 +52,7 @@
   also enables Target fan RPM where an earlier version registered it
   disabled; Current fan RPM stays as it is on an existing install, and
   can be enabled from the device page.
-- **Library Dependency: nwp500-python**: Upgraded to 9.15.1. The hot
+- **Library Dependency: nwp500-python**: Upgraded to 9.15.2. The hot
   water simulator's default heat pump map is refitted, with the fan's
   high speed below 59 °F of air, so a heater the simulator has not
   calibrated yet gets somewhat different recovery times and energy; a
@@ -54,8 +63,10 @@
   the limit of 48 tank layers above. A calibration now takes the fan's
   speed in each run from the heater's own report of it rather than from
   the air temperature, and fits the air temperature the fan runs high
-  under. Its other new simulator functions and options are not used by
-  the integration.
+  under; a target fan RPM stuck at one speed is not read, and a winter's
+  history fits the cold air's heat step instead of being refused. Its
+  other new simulator functions and options are not used by the
+  integration.
 
 ## [0.23.0] - 2026-12-07
 

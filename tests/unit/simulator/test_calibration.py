@@ -65,6 +65,7 @@ OPTIONS = {
     "humidity_entity": "sensor.rh",
     "demand_entity": "binary_sensor.demand",
     "circulation_speed_entity": "sensor.pump",
+    "circulation_flow_entity": "sensor.pump_flow",
     "inlet_entity": "sensor.supply",
 }
 
@@ -179,6 +180,7 @@ async def test_a_calibration_is_the_librarys_and_the_runner_walks_on_it(
     assert (entities.air, entities.humidity) == ("sensor.air", "sensor.rh")
     assert entities.demand == "binary_sensor.demand"
     assert entities.circulation_speed == "sensor.pump"
+    assert entities.circulation_flow == "sensor.pump_flow"
     assert entities.inlet is None
     # From the defaults for the tank's size, the first time.
     args, kwargs = library.fit.call_args
