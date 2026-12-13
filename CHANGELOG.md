@@ -68,7 +68,8 @@
   from 5 cold climbs, instead of being refused. In a simulation, turning
   the heater on into heat pump mode now starts the compressor whenever
   the upper part of the tank is short of its target at all, as a
-  setpoint change does. Its
+  setpoint change does; inside a TOU window it still takes more than
+  4 °F short. Its
   other new simulator functions and options are not used by the
   integration.
 
