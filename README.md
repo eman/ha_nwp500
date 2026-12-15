@@ -409,7 +409,7 @@ action:
 
 ## Library Version
 
-Uses **[nwp500-python v9.16.3](https://github.com/eman/nwp500-python/releases/tag/v9.16.3)**. See [CHANGELOG.md](CHANGELOG.md#library-dependency-nwp500-python) for version history.
+Uses **[nwp500-python v9.16.4](https://github.com/eman/nwp500-python/releases/tag/v9.16.4)**. See [CHANGELOG.md](CHANGELOG.md#library-dependency-nwp500-python) for version history.
 
 ## License
 
