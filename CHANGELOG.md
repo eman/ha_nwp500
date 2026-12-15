@@ -52,7 +52,7 @@
   also enables Target fan RPM where an earlier version registered it
   disabled; Current fan RPM stays as it is on an existing install, and
   can be enabled from the device page.
-- **Library Dependency: nwp500-python**: Upgraded to 9.16.4. The hot
+- **Library Dependency: nwp500-python**: Upgraded to 9.16.5. The hot
   water simulator's default heat pump map is refitted, with the fan's
   high speed below 59 °F of air, so a heater the simulator has not
   calibrated yet gets somewhat different recovery times and energy; a
@@ -69,7 +69,11 @@
   the heater on into heat pump mode now starts the compressor whenever
   the upper part of the tank is short of its target at all, as a
   setpoint change does; inside a TOU window it still takes more than
-  4 °F short. Its
+  4 °F short. A start the heater makes by itself is also placed better:
+  a draw shortly after the upper part of the tank called for heat no
+  longer delays it, which brings those starts up to 10 minutes earlier,
+  and a start while the circulation pump runs comes up to a minute
+  earlier. Its
   other new simulator functions and options, among them 9.16.0's linear
   terms around a walk (`sim.linearize`), the prices 9.16.1 and 9.16.2
   put on compressor and element starts, and 9.16.4's walk of several
