@@ -338,7 +338,9 @@ a person changes it.
   minute that starts at least `near_term_lead_min` (2) minutes ahead. When a
   plan is adopted, its segment in force gets one only if the heater reports
   a different mode or setpoint. None is written if a segment changing the
-  state starts by then.
+  state starts by then. A powered-off heater reports the mode `power_off`,
+  so a segment in force with any other mode gets the entry, which turns the
+  heater on.
 - **Too close.** A segment starting less than `near_term_lead_min` ahead is
   not programmed. It is `scheduled` with no reason, and gets a near-term
   entry once it begins.
@@ -426,7 +428,9 @@ An accepted new plan applies from its receipt, in one write:
   the same id, state and minute, are kept. The rest of the old plan's
   unfired entries are removed.
 - The segment in force gets a near-term entry only if the heater reports a
-  different mode or setpoint, a person's change included.
+  different mode or setpoint, a person's change included. So a heater still
+  powered off because the entry that ends a `power_off` segment didn't
+  apply gets one when a new plan is adopted (section 6.2).
 - The new plan is programmed as it stands. Entries people removed from the
   old plan are written again if the new plan wants them, `removed` statuses
   start afresh, and the override entity's reports end.
