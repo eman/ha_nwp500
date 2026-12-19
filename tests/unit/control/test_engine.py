@@ -697,8 +697,10 @@ class TestReplacingAPlan:
         planner = planner_with(segments, shadow=False)
 
         def off(at: float) -> Observed:
+            # The segment's own setpoint (141.8 °F): only the mode differs.
             return obs(
                 mode="power_off",
+                setpoint_raw=122,
                 reservations_enabled=True,
                 reservations=tuple(e.as_entry() for e in planner.owned),
                 status_at=minutes(at),
