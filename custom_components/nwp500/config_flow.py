@@ -1354,7 +1354,7 @@ async def validate_input(
     if not nwp500_available:
         _LOGGER.error(
             "nwp500-python library not installed. Please install with: "
-            'uv pip install "nwp500-python==9.16.7"'
+            'uv pip install "nwp500-python==9.16.8"'
         )
         raise CannotConnect("nwp500-python library not available")
 
