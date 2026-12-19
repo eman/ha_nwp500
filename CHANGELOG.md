@@ -34,6 +34,11 @@
   each feature update with the controller's serial number, which
   diagnostics already leave out. The feature update lines are now debug
   messages.
+- **External control no longer powers off a heater that is already off.**
+  A plan received during its own `power_off` segment added another
+  power-off entry to the heater, unless the segment's setpoint happened to
+  be the heater's. A heater that is off keeps its own setpoint, so only
+  its mode is now compared.
 
 ### Added
 

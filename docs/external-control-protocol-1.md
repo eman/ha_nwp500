@@ -340,7 +340,8 @@ a person changes it.
   a different mode or setpoint. None is written if a segment changing the
   state starts by then. A powered-off heater reports the mode `power_off`,
   so a segment in force with any other mode gets the entry, which turns the
-  heater on.
+  heater on. It keeps its own setpoint, so a `power_off` segment in force is
+  compared by its mode alone.
 - **Too close.** A segment starting less than `near_term_lead_min` ahead is
   not programmed. It is `scheduled` with no reason, and gets a near-term
   entry once it begins.
