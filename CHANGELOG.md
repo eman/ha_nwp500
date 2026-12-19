@@ -46,6 +46,18 @@
 
 ### Changed
 
+- **Home Assistant starts without waiting for the heater's schedules and
+  lifetime counters.** Set-up asked for the reservations, the
+  time-of-use plan and the diagnostics one after another and waited for
+  each reply, or for a timeout when one was lost. They are now read in
+  the background right after set-up, so their sensors can be unknown for
+  a few seconds after a start. With external control on, set-up still
+  waits for the reservations, which it plans on; the simulator starts
+  once the reads are done.
+- **Without a draw flow entity, the simulator uses about 35 MB less
+  memory until its first calibration after a start.** scipy is loaded
+  when a calibration runs, once a week or when asked, instead of at every
+  start. With a draw flow entity, the tank's replay still loads it.
 - **Target fan RPM and Current fan RPM are enabled by default.** The
   simulator's calibration reads the target speed's history to tell which
   of the fan's two speeds each run was at. With the simulator on, setup

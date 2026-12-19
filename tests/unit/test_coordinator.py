@@ -9,6 +9,7 @@ import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from custom_components.nwp500.const import CONF_CONTROL_ENABLED
 from custom_components.nwp500.coordinator import (
     _DISCONNECTED_WARNING_SECONDS,
     NWP500DataUpdateCoordinator,
@@ -104,8 +105,11 @@ def test_the_tou_plan_is_read_when_the_device_info_first_arrives(coordinator):
     device = _feature_arrives(coordinator)
 
     coordinator._async_request_initial_tou.assert_called_once_with(device)
-    coordinator.hass.async_create_task.assert_called_once()
-    assert coordinator.hass.async_create_task.call_args.args[0] == "read"
+    # In the background, so Home Assistant's start does not wait for it.
+    coordinator.hass.async_create_task.assert_not_called()
+    start = coordinator.entry.async_create_background_task
+    start.assert_called_once()
+    assert start.call_args.args[:2] == (coordinator.hass, "read")
 
 
 def test_the_tou_plan_is_not_read_again_on_later_device_info(coordinator):
@@ -1638,6 +1642,11 @@ def setup_clients_env(coordinator, mock_hass):
 
     mqtt.send_command = AsyncMock(side_effect=_send_command)
 
+    # The reads set-up does not wait for run as a real task.
+    coordinator.entry.async_create_background_task = lambda _hass, coro, _name: (
+        asyncio.ensure_future(coro)
+    )
+
     with (
         patch("nwp500.NavienAuthClient", return_value=auth),
         patch("nwp500.NavienAPIClient", return_value=api),
@@ -1662,6 +1671,7 @@ async def test_setup_clients_connects_and_primes_each_device(
     coordinator, _auth, _api, mqtt = setup_clients_env
 
     await coordinator._setup_clients()
+    await coordinator.async_wait_initial_reads()
 
     assert list(coordinator._devices_by_mac) == [MAC]
     mqtt.subscribe_device.assert_awaited_once()
@@ -2812,7 +2822,7 @@ async def test_shutdown_cancels_a_pending_initial_tou_read(coordinator):
         await asyncio.Event().wait()
         return True
 
-    coordinator.hass.async_create_task = lambda coro, name=None: (
+    coordinator.entry.async_create_background_task = lambda _hass, coro, _name: (
         asyncio.get_running_loop().create_task(coro)
     )
     coordinator.async_request_tou_settings = AsyncMock(side_effect=read)
@@ -3180,39 +3190,91 @@ async def test_schedule_refresh_does_not_pile_up_per_device(coordinator):
 
 
 @pytest.mark.asyncio
-async def test_setup_primes_every_device_concurrently(setup_clients_env):
-    """Silent devices must not multiply the setup wait.
-
-    The reservation read waits on the device's reply, so priming device by
-    device in sequence multiplied that wait by the number of devices on the
-    account -- enough of them would spend Home Assistant's whole setup
-    budget on reads that are only ever best-effort.
-    """
+async def test_every_device_is_primed_at_once(setup_clients_env):
+    """Silent devices cost one wait for a reply, not one each."""
     coordinator, _auth, api, _mqtt = setup_clients_env
 
     macs = ["AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"]
     api.list_devices = AsyncMock(return_value=[_device(m) for m in macs])
+    started: list[str] = []
+    everyone = asyncio.Event()
 
-    in_flight = 0
-    peak = 0
+    async def prime(device, *, reservations):
+        assert reservations is True
+        started.append(device.device_info.mac_address)
+        if len(started) == len(macs):
+            everyone.set()
+        await everyone.wait()
 
-    async def slow_prime(device):
-        nonlocal in_flight, peak
-        in_flight += 1
-        peak = max(peak, in_flight)
-        await asyncio.sleep(0.05)
-        in_flight -= 1
+    coordinator._async_prime_schedules = prime
 
-    coordinator._async_prime_schedules = slow_prime
-
-    started = time.monotonic()
     await coordinator._setup_clients()
-    elapsed = time.monotonic() - started
+    async with asyncio.timeout(5):
+        await coordinator.async_wait_initial_reads()
 
-    # All three were in flight together, and the wall clock reflects one
-    # wait rather than three.
-    assert peak == len(macs)
-    assert elapsed < 0.05 * len(macs)
+    assert started == macs
+
+
+@pytest.mark.asyncio
+async def test_setup_does_not_wait_for_the_initial_reads(setup_clients_env):
+    """A silent device does not hold up set-up, and unload ends its reads."""
+    coordinator, _auth, _api, mqtt = setup_clients_env
+    mqtt.send_command = AsyncMock(return_value=True)  # Never answered.
+
+    async with asyncio.timeout(2):
+        await coordinator._setup_clients()
+    task = coordinator._initial_reads_task
+    waiting = asyncio.ensure_future(coordinator.async_wait_initial_reads())
+    while MAC not in coordinator._reservation_waiters:
+        await asyncio.sleep(0)
+
+    assert not task.done()
+    assert not waiting.done()
+
+    await coordinator.async_shutdown()
+
+    assert task.cancelled()
+    assert MAC not in coordinator._reservation_waiters
+    # What waits for the reads goes on when they are cancelled.
+    async with asyncio.timeout(2):
+        await waiting
+        await coordinator.async_wait_initial_reads()
+
+
+@pytest.mark.asyncio
+async def test_external_control_finds_the_reservations_read(setup_clients_env):
+    """It may write to the heater at once, so set-up waits for the list.
+
+    The list is read once, and the other reads are not waited for.
+    """
+    coordinator, _auth, _api, mqtt = setup_clients_env
+    coordinator.entry.options = {CONF_CONTROL_ENABLED: True}
+    answer = mqtt.send_command.side_effect
+    release = asyncio.Event()
+
+    async def slow_diagnostics(device, command, **kwargs):
+        if command == "request_diagnostics":
+            await release.wait()
+        else:
+            await asyncio.sleep(0.01)
+        return await answer(device, command, **kwargs)
+
+    mqtt.send_command = AsyncMock(side_effect=slow_diagnostics)
+
+    async with asyncio.timeout(2):
+        await coordinator._setup_clients()
+
+    assert MAC in coordinator.reservation_schedules
+    assert MAC not in coordinator.device_diagnostics
+
+    release.set()
+    await coordinator.async_wait_initial_reads()
+
+    assert MAC in coordinator.device_diagnostics
+    assert [call.args[1] for call in mqtt.send_command.await_args_list] == [
+        "request_reservations",
+        "request_diagnostics",
+    ]
 
 
 # ---------------------------------------------------------------------------

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import subprocess
+import sys
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -140,9 +142,9 @@ class _Library:
         self._patches = [
             patch(f"{base}.read_heater_history", self.read),
             patch(f"{base}.record_inputs", self.inputs),
-            patch(f"{base}.sim_calibrate.calibrate_changes", self.fit),
-            patch(f"{base}.sim_calibrate.calibrate", self.fit_statuses),
-            patch(f"{base}.sim_calibrate.report", self.report),
+            patch("nwp500.sim_calibrate.calibrate_changes", self.fit),
+            patch("nwp500.sim_calibrate.calibrate", self.fit_statuses),
+            patch("nwp500.sim_calibrate.report", self.report),
             patch(
                 f"{base}.get_instance",
                 MagicMock(return_value=MagicMock(keep_days=10)),
@@ -937,3 +939,14 @@ async def test_the_action_calibrates_and_returns_what_is_kept(
     ):
         await handler.async_calibrate_simulator(call)
     assert off.value.translation_key == "simulator_not_enabled"
+
+
+def test_starting_the_simulator_leaves_scipy_unloaded():
+    """Loading it is left to what uses it: scipy takes some 35 MB."""
+    code = (
+        "import sys, custom_components.nwp500.simulator; "
+        "sys.exit('scipy' in sys.modules)"
+    )
+    subprocess.run(  # noqa: S603 - a fixed command
+        [sys.executable, "-c", code], check=True, timeout=60
+    )

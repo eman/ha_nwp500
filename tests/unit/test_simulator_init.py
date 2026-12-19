@@ -191,6 +191,10 @@ async def test_the_simulator_starts_after_the_platforms_in_the_background(
         patch("custom_components.nwp500.async_dispatcher_send") as send,
     ):
         cls.return_value.async_config_entry_first_refresh = AsyncMock()
+        # The heater's schedules are read before the simulator starts.
+        cls.return_value.async_wait_initial_reads = AsyncMock(
+            side_effect=lambda: setup.assert_not_awaited()
+        )
         assert await async_setup_entry(mock_hass, mock_entry) is True
 
         # Set-up is done, and the heater's platforms are forwarded, before
@@ -207,6 +211,7 @@ async def test_the_simulator_starts_after_the_platforms_in_the_background(
         (start,) = started
         await start
 
+    cls.return_value.async_wait_initial_reads.assert_awaited_once()
     setup.assert_awaited_once_with(mock_hass, mock_entry, cls.return_value)
     issues.async_create_issue.assert_not_called()
     issues.async_delete_issue.assert_any_call(
@@ -267,6 +272,7 @@ async def test_a_simulator_that_cannot_start_is_reported_in_repairs(
         patch("custom_components.nwp500.async_dispatcher_send") as send,
     ):
         cls.return_value.async_config_entry_first_refresh = AsyncMock()
+        cls.return_value.async_wait_initial_reads = AsyncMock()
         assert await async_setup_entry(mock_hass, mock_entry) is True
         (start,) = started
         await start

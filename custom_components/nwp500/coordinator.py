@@ -46,6 +46,7 @@ from .const import (
     MIN_RECONNECT_INTERVAL,
     SCHEDULE_REFRESH_CYCLES,
     SLOW_UPDATE_THRESHOLD,
+    control_enabled,
 )
 from .mqtt_manager import NWP500MqttManager
 from .replies import Replies
@@ -266,6 +267,8 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # The TOU plan's first read, started when a device's info arrives,
         # and one lock per device so that read and setup's never overlap.
         self._initial_tou_tasks: dict[str, asyncio.Task[None]] = {}
+        # The reads after the devices' start that set-up does not wait for.
+        self._initial_reads_task: asyncio.Task[None] | None = None
         self._initial_tou_locks: dict[str, asyncio.Lock] = {}
         # Track periodic re-reads of the REST device list, which carries the
         # cloud-recorded fault and descaling window (see
@@ -1123,13 +1126,16 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 f"Failed to connect to Navien service: {err}"
             ) from err
 
-    async def _async_prime_schedules(self, device: Device) -> None:
-        """Read both programmed schedules for one device, at setup.
+    async def _async_prime_schedules(
+        self, device: Device, *, reservations: bool = True
+    ) -> None:
+        """Read what one device reports only when asked, after its start.
 
-        Reservations first, then TOU. Both are best-effort and neither may
-        fail setup, so this never raises.
+        Reservations first (unless set-up has read them), then TOU, then the
+        on-demand reads. All are best-effort, so this never raises.
         """
-        await self._async_request_initial_reservations(device)
+        if reservations:
+            await self._async_request_initial_reservations(device)
 
         # The TOU plan is a REST read keyed by the controller serial number,
         # which only the MQTT device-info response publishes. The library
@@ -1142,8 +1148,8 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # The installer diagnostics and the recirculation schedule are read
         # with the same wait-and-retry as the reservations above, so their
-        # sensors are populated by the time setup finishes rather than
-        # waiting on the refresh cycle for a reply that never came.
+        # sensors are populated seconds after the start rather than waiting
+        # on the refresh cycle for a reply that never came.
         await self._async_request_on_demand_reads(
             device.device_info.mac_address
         )
@@ -1551,8 +1557,11 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # its plan now rather than at the next schedule refresh.
             device = self._devices_by_mac.get(mac_address)
             if first and device and mac_address not in self.tou_schedules:
+                # In the background: Home Assistant's start waits for an
+                # ordinary task, and this reply can be slow.
                 self._initial_tou_tasks[mac_address] = (
-                    self.hass.async_create_task(
+                    self.entry.async_create_background_task(
+                        self.hass,
                         self._async_request_initial_tou(device),
                         f"{DOMAIN} initial TOU read {mac_address}",
                     )
@@ -2345,16 +2354,53 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "Failed to request initial device info: %s", err
                 )
 
-        # Prime the schedules for every device at once, rather than one by
-        # one. The reservation read waits on the device's reply, so doing it
-        # per device in sequence would multiply that wait by the number of
-        # devices on the account -- enough silent devices would spend the
-        # whole of Home Assistant's setup budget on reads that are only ever
-        # best-effort. Concurrently, the cost is one wait however many
-        # devices there are.
-        await asyncio.gather(
-            *(self._async_prime_schedules(device) for device in self.devices)
+        # External control plans on the reservation list as soon as it
+        # starts, and may write to the heater: it must find the list read.
+        # Nothing else waits: each read takes the device seconds to answer,
+        # or a timeout when a reply is lost, and no entity needs one to be
+        # created. Every device at once, so that silent ones cost one wait.
+        wait_for_list = control_enabled(self.entry)
+        if wait_for_list:
+            await asyncio.gather(
+                *(
+                    self._async_request_initial_reservations(device)
+                    for device in self.devices
+                )
+            )
+        await self._async_cancel_initial_reads()
+        # A background task: Home Assistant's own start does not wait for
+        # it either, and the entry's unload cancels it.
+        self._initial_reads_task = self.entry.async_create_background_task(
+            self.hass,
+            self._async_prime_devices(reservations=not wait_for_list),
+            f"{DOMAIN} initial reads",
         )
+
+    async def _async_prime_devices(self, *, reservations: bool) -> None:
+        """Prime every device at once."""
+        await asyncio.gather(
+            *(
+                self._async_prime_schedules(device, reservations=reservations)
+                for device in self.devices
+            )
+        )
+
+    async def _async_cancel_initial_reads(self) -> None:
+        """Stop the initial reads, if they still run."""
+        task, self._initial_reads_task = self._initial_reads_task, None
+        if task is not None and not task.done():
+            await _async_cancel(task)
+
+    async def async_wait_initial_reads(self) -> None:
+        """Wait until the initial reads have ended, answered or not.
+
+        For what starts after the heater's entities and wants the schedules:
+        the reads' own timeouts bound the wait, and their end by
+        cancellation is not the caller's.
+        """
+        task = self._initial_reads_task
+        if task is not None:
+            await asyncio.wait({task})
 
     async def _async_retry_mqtt_setup(self) -> None:
         """Try a failed MQTT set-up again, at most once a minute.
@@ -2392,6 +2438,8 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if not task.done():
                 task.cancel()
         self._schedule_refresh_tasks.clear()
+
+        await self._async_cancel_initial_reads()
 
         # And a TOU plan's first read, a REST call: it must not outlive the
         # clients closed below, nor update a retired coordinator.

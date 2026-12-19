@@ -29,6 +29,7 @@ history in memory.
 import asyncio
 import contextlib
 import dataclasses
+import importlib
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -41,7 +42,6 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from nwp500 import sim_adapters as sa
-from nwp500 import sim_calibrate
 from nwp500.sim.params import (
     HeaterParams,
     params_from_document,
@@ -62,6 +62,8 @@ from ..const import (
 from .ha_client import InProcessClient, RecordClient
 
 if TYPE_CHECKING:
+    from nwp500.sim_calibrate import Calibrated
+
     from .record import HeaterRecord
     from .runner import SimulatorRunner
 
@@ -289,7 +291,13 @@ class SimulatorCalibration:
             circulation_speed=entities.circulation_speed,
             circulation_flow=entities.circulation_flow,
         )
-        calibrate: Callable[[], sim_calibrate.Calibrated]
+        # Only now: it brings scipy's optimizers, some 35 MB that stay in
+        # memory, and a heater is calibrated once a week. (The library's
+        # tank replay loads them too, where a draw flow is given.)
+        sim_calibrate = await self.hass.async_add_import_executor_job(
+            importlib.import_module, "nwp500.sim_calibrate"
+        )
+        calibrate: Callable[[], Calibrated]
         try:
             if heater_record is not None and record_from is not None:
                 start = record_from
