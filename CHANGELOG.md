@@ -52,7 +52,7 @@
   also enables Target fan RPM where an earlier version registered it
   disabled; Current fan RPM stays as it is on an existing install, and
   can be enabled from the device page.
-- **Library Dependency: nwp500-python**: Upgraded to 9.16.5. The hot
+- **Library Dependency: nwp500-python**: Upgraded to 9.16.7. The hot
   water simulator's default heat pump map is refitted, with the fan's
   high speed below 59 °F of air, so a heater the simulator has not
   calibrated yet gets somewhat different recovery times and energy; a
@@ -73,11 +73,16 @@
   a draw shortly after the upper part of the tank called for heat no
   longer delays it, which brings those starts up to 10 minutes earlier,
   and a start while the circulation pump runs comes up to a minute
-  earlier. Its
+  earlier. A simulation started from the two tank probes alone, without
+  the heater's tank layers, now takes the water under the lower probe to
+  be cool, so it no longer starts too warm: the hot water it says is
+  available reads about 7 to 9 gallons lower on average. A calibration's
+  tank fit takes about a third of the time with scipy 1.16 or later. Its
   other new simulator functions and options, among them 9.16.0's linear
   terms around a walk (`sim.linearize`), the prices 9.16.1 and 9.16.2
-  put on compressor and element starts, and 9.16.4's walk of several
-  scenarios at once (`sim.simulate_many`), are not used by the
+  put on compressor and element starts, 9.16.4's walk of several
+  scenarios at once (`sim.simulate_many`) and 9.16.6's start of a
+  running compressor's run (`sim.running_start`), are not used by the
   integration.
 
 ## [0.23.0] - 2026-12-07
