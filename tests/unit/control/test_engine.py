@@ -688,6 +688,39 @@ class TestReplacingAPlan:
         assert planner.owned == []
         assert planner.wanted_state(minutes(5)) is None
 
+    def test_a_new_plan_turns_on_a_heater_its_old_plan_left_off(self):
+        """The entry ending the power-off didn't apply (issue #310)."""
+        segments = [
+            segment(NOW, "off", 30, mode="power_off", setpoint_f=140),
+            segment(NOW, "on", 60, mode="heat_pump", setpoint_f=141.8),
+        ]
+        planner = planner_with(segments, shadow=False)
+
+        def off(at: float) -> Observed:
+            # The segment's own setpoint (141.8 °F): only the mode differs.
+            return obs(
+                mode="power_off",
+                setpoint_raw=122,
+                reservations_enabled=True,
+                reservations=tuple(e.as_entry() for e in planner.owned),
+                status_at=minutes(at),
+            )
+
+        run(planner, minutes(31.6), off(31.5))
+        run(planner, minutes(61.6), off(61.5))
+        assert statuses(planner)["on"][0] == "failed"
+
+        give(
+            planner,
+            [segment(NOW, "on", 60, mode="heat_pump", setpoint_f=141.8)],
+            now=minutes(70),
+            observed=off(69.5),
+            intent_id="i-2",
+        )
+        (entry,) = (e for e in planner.owned if e.kind == KIND_NEAR_TERM)
+        assert (entry.serves, entry.mode) == ("on", "heat_pump")
+        assert entry.fires_at == minutes(72)
+
     def test_restoring_at_start_up_writes_nothing_for_the_segment_in_force(
         self,
     ):
