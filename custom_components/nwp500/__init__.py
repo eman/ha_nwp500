@@ -389,9 +389,10 @@ async def _async_start_simulator(
         module = await hass.async_add_import_executor_job(
             importlib.import_module, f"{__name__}.simulator"
         )
-        await module.async_setup_simulator(
-            hass, entry, entry.runtime_data.coordinator
-        )
+        # Its first walk wants the heater's schedules, read after set-up.
+        coordinator = entry.runtime_data.coordinator
+        await coordinator.async_wait_initial_reads()
+        await module.async_setup_simulator(hass, entry, coordinator)
     except Exception as err:
         # Optional, like external control: the rest of the integration
         # runs without it.
