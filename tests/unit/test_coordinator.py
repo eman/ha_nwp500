@@ -105,8 +105,11 @@ def test_the_tou_plan_is_read_when_the_device_info_first_arrives(coordinator):
     device = _feature_arrives(coordinator)
 
     coordinator._async_request_initial_tou.assert_called_once_with(device)
-    coordinator.hass.async_create_task.assert_called_once()
-    assert coordinator.hass.async_create_task.call_args.args[0] == "read"
+    # In the background, so Home Assistant's start does not wait for it.
+    coordinator.hass.async_create_task.assert_not_called()
+    start = coordinator.entry.async_create_background_task
+    start.assert_called_once()
+    assert start.call_args.args[:2] == (coordinator.hass, "read")
 
 
 def test_the_tou_plan_is_not_read_again_on_later_device_info(coordinator):
@@ -2819,7 +2822,7 @@ async def test_shutdown_cancels_a_pending_initial_tou_read(coordinator):
         await asyncio.Event().wait()
         return True
 
-    coordinator.hass.async_create_task = lambda coro, name=None: (
+    coordinator.entry.async_create_background_task = lambda _hass, coro, _name: (
         asyncio.get_running_loop().create_task(coro)
     )
     coordinator.async_request_tou_settings = AsyncMock(side_effect=read)

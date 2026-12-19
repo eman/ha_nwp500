@@ -1557,8 +1557,11 @@ class NWP500DataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # its plan now rather than at the next schedule refresh.
             device = self._devices_by_mac.get(mac_address)
             if first and device and mac_address not in self.tou_schedules:
+                # In the background: Home Assistant's start waits for an
+                # ordinary task, and this reply can be slow.
                 self._initial_tou_tasks[mac_address] = (
-                    self.hass.async_create_task(
+                    self.entry.async_create_background_task(
+                        self.hass,
                         self._async_request_initial_tou(device),
                         f"{DOMAIN} initial TOU read {mac_address}",
                     )
