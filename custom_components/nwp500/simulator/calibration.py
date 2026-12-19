@@ -292,8 +292,7 @@ class SimulatorCalibration:
             circulation_flow=entities.circulation_flow,
         )
         # Only now: it brings scipy's optimizers, some 35 MB that stay in
-        # memory, and a heater is calibrated once a week. (The library's
-        # tank replay loads them too, where a draw flow is given.)
+        # memory, and a heater is calibrated once a week.
         sim_calibrate = await self.hass.async_add_import_executor_job(
             importlib.import_module, "nwp500.sim_calibrate"
         )

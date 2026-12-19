@@ -54,17 +54,16 @@
   a few seconds after a start. With external control on, set-up still
   waits for the reservations, which it plans on; the simulator starts
   once the reads are done.
-- **Without a draw flow entity, the simulator uses about 35 MB less
-  memory until its first calibration after a start.** scipy is loaded
-  when a calibration runs, once a week or when asked, instead of at every
-  start. With a draw flow entity, the tank's replay still loads it.
+- **The simulator uses about 35 MB less memory until its first
+  calibration after a start.** scipy is loaded when a calibration runs,
+  once a week or when asked, instead of at every start.
 - **Target fan RPM and Current fan RPM are enabled by default.** The
   simulator's calibration reads the target speed's history to tell which
   of the fan's two speeds each run was at. With the simulator on, setup
   also enables Target fan RPM where an earlier version registered it
   disabled; Current fan RPM stays as it is on an existing install, and
   can be enabled from the device page.
-- **Library Dependency: nwp500-python**: Upgraded to 9.16.7. The hot
+- **Library Dependency: nwp500-python**: Upgraded to 9.16.8. The hot
   water simulator's default heat pump map is refitted, with the fan's
   high speed below 59 °F of air, so a heater the simulator has not
   calibrated yet gets somewhat different recovery times and energy; a
