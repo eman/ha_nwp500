@@ -139,6 +139,17 @@ class State:
     mode: str
     setpoint_raw: int
 
+    def reported_by(self, observed: Observed) -> bool:
+        """Whether the heater reports this state.
+
+        A powered-off heater keeps its own setpoint (spec section 8.3), so
+        a power-off is told by the mode alone.
+        """
+        return observed.mode == self.mode and (
+            self.mode == MODE_POWER_OFF
+            or observed.setpoint_raw == self.setpoint_raw
+        )
+
 
 @dataclass(frozen=True)
 class Report:
@@ -642,10 +653,7 @@ class Planner:
             # In force before the restart, or an entry kept for it will put
             # it in force.
             return
-        if (observed.mode, observed.setpoint_raw) != (
-            state.mode,
-            state.setpoint_raw,
-        ):
+        if not state.reported_by(observed):
             self._near_term(segment_id, state, now)
 
     # -- a planning pass ---------------------------------------------------
@@ -1179,12 +1187,7 @@ class Planner:
         self._checked.update(self._check_key(e) for e in due)
         if latest.serves is None or stale:
             return
-        # A heater a power-off entry turned off keeps its own setpoint
-        # (spec section 8.3): only the mode tells whether it applied.
-        if observed.mode == latest.mode and (
-            latest.mode == MODE_POWER_OFF
-            or observed.setpoint_raw == latest.setpoint_raw
-        ):
+        if State(latest.mode, latest.setpoint_raw).reported_by(observed):
             self.readback.pop(latest.serves, None)
             return
         self.readback[latest.serves] = REASON_NOT_APPLIED

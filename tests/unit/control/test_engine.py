@@ -721,6 +721,21 @@ class TestReplacingAPlan:
         assert (entry.serves, entry.mode) == ("on", "heat_pump")
         assert entry.fires_at == minutes(72)
 
+    @pytest.mark.parametrize(
+        ("mode", "entries"),
+        [("power_off", []), ("heat_pump", [(KIND_NEAR_TERM, "off", "10:02")])],
+    )
+    def test_a_power_off_in_force_is_compared_by_its_mode_alone(
+        self, mode, entries
+    ):
+        """A heater that is off keeps its own setpoint (section 8.3)."""
+        planner = planner_with(
+            [segment(NOW, "off", -10, mode="power_off", setpoint_f=140)],
+            observed=obs(mode=mode, setpoint_raw=123),
+            shadow=False,
+        )
+        assert kinds(planner) == entries
+
     def test_restoring_at_start_up_writes_nothing_for_the_segment_in_force(
         self,
     ):
