@@ -51,7 +51,7 @@ basedpyright = [
     "basedpyright>=1.40.2",
 ]
 lint = [
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 # The dev env takes Home Assistant from the test harness, which can trail
 # the minimum the type-check groups require, so it carries the type
