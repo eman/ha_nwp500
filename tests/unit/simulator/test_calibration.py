@@ -69,6 +69,7 @@ OPTIONS = {
     "circulation_speed_entity": "sensor.pump",
     "circulation_flow_entity": "sensor.pump_flow",
     "inlet_entity": "sensor.supply",
+    "draw_volume_entity": "sensor.draw_volume",
 }
 
 
@@ -127,6 +128,8 @@ class _Library:
         self.record = RecordInputs(None, None, None, None, ())
         self.read = AsyncMock(return_value=self.history)
         self.inputs = AsyncMock(return_value=self.record)
+        self.draws = [(dt_util.utcnow(), 12.5)]
+        self.recorder_draws = AsyncMock(return_value=self.draws)
         self.fit = MagicMock(
             side_effect=error, return_value=_done(params or _fitted())
         )
@@ -142,6 +145,7 @@ class _Library:
         self._patches = [
             patch(f"{base}.read_heater_history", self.read),
             patch(f"{base}.record_inputs", self.inputs),
+            patch(f"{base}.InProcessClient.draws", self.recorder_draws),
             patch("nwp500.sim_calibrate.calibrate_changes", self.fit),
             patch("nwp500.sim_calibrate.calibrate", self.fit_statuses),
             patch("nwp500.sim_calibrate.report", self.report),
@@ -191,6 +195,10 @@ async def test_a_calibration_is_the_librarys_and_the_runner_walks_on_it(
     assert kwargs["keep_better"] is False
     assert kwargs["record"] is library.record
     assert kwargs["notes"] == ("read",)
+    assert kwargs["draws"] == library.draws
+    library.recorder_draws.assert_awaited_once_with(
+        "sensor.draw_volume", start, end
+    )
 
     fitted = _fitted()
     assert params_from_document(record["params"]) == fitted
@@ -258,6 +266,28 @@ async def test_the_heaters_own_record_once_it_reaches_further_back(
     with _Library() as library:
         await feature.async_calibrate(MAC)
     library.fit_statuses.assert_called_once()
+    await _stop(hass)
+
+
+async def test_the_records_draws_are_the_calibrations(
+    hass: HomeAssistant, hass_storage, coordinator
+):
+    """Kept as they change, start and all, and handed over by their start."""
+    _register_heater(hass)
+    await _recorded(hass, timedelta(days=30))
+    feature = await _started(hass, coordinator)
+    onset = dt_util.utcnow() - timedelta(minutes=9)
+    hass.states.async_set(
+        "sensor.draw_volume",
+        "12.5",
+        {"unit_of_measurement": "gal", "start_time": onset.isoformat()},
+    )
+    await hass.async_block_till_done()
+
+    with _Library() as library:
+        await feature.async_calibrate(MAC)
+    _, kwargs = library.fit_statuses.call_args
+    assert kwargs["draws"] == [(onset, 12.5)]
     await _stop(hass)
 
 

@@ -228,6 +228,7 @@ def _inputs(runner: SimulatorRunner) -> list[str]:
             entities.demand,
             entities.circulation_speed,
             entities.circulation_flow,
+            runner.draw_volume_entity,
         )
         if entity
     ]

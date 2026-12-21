@@ -39,6 +39,7 @@ from .const import (
     CONF_SIMULATOR_DEMAND_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_VOLUME,
+    CONF_SIMULATOR_DRAW_VOLUME_ENTITY,
     CONF_SIMULATOR_ENABLED,
     CONF_SIMULATOR_HUMIDITY_ENTITY,
     CONF_SIMULATOR_INLET_ENTITY,
@@ -134,6 +135,7 @@ _SIMULATOR_ENTITIES = (
     CONF_SIMULATOR_CIRCULATION_ENTITY,
     CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_ENTITY,
+    CONF_SIMULATOR_DRAW_VOLUME_ENTITY,
 )
 _SIZES = (
     CONF_SIMULATOR_BATH_GAL,
@@ -185,6 +187,7 @@ _SECTIONS: dict[str, tuple[str, ...]] = {
     ),
     SECTION_HOT_WATER_USE: (
         CONF_SIMULATOR_DEMAND_ENTITY,
+        CONF_SIMULATOR_DRAW_VOLUME_ENTITY,
         CONF_SIMULATOR_DRAW_FLOW_ENTITY,
         CONF_SIMULATOR_DRAW_FLOW_VOLUME,
         CONF_SIMULATOR_INLET_ENTITY,
@@ -248,6 +251,9 @@ def _simulator_device_schema(
                         vol.Optional(CONF_SIMULATOR_DEMAND_ENTITY): entities(
                             "binary_sensor"
                         ),
+                        vol.Optional(
+                            CONF_SIMULATOR_DRAW_VOLUME_ENTITY
+                        ): entities("sensor", "volume"),
                         vol.Optional(CONF_SIMULATOR_DRAW_FLOW_ENTITY): entities(
                             "sensor", "volume_flow_rate"
                         ),

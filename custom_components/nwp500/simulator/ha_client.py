@@ -15,6 +15,7 @@ A weather entity's forecast is its `weather.get_forecasts` answer, as the
 REST client reads it.
 """
 
+import math
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -22,9 +23,12 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder import history as recorder_history
 from homeassistant.components.weather import ATTR_WEATHER_TEMPERATURE_UNIT
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
+from homeassistant.util import dt as dt_util
 from homeassistant.util.json import json_loads, json_loads_object
+from homeassistant.util.unit_conversion import VolumeConverter
 
 from nwp500.sim_home_assistant import (
     History,
@@ -40,6 +44,8 @@ from nwp500.sim_home_assistant import (
     parse_units,
     to_f,
 )
+
+from ..const import ATTR_DRAW_START_TIME
 
 if TYPE_CHECKING:
     from .record import HeaterRecord, Sizes
@@ -80,6 +86,21 @@ class RecordClient:
             raise HomeAssistantError(
                 f"the heater's record is not read: {err}"
             ) from err
+
+    async def draws(
+        self, entity: str, start: datetime, end: datetime
+    ) -> list[Reading]:
+        """Each draw `entity` reported from `start` to `end`, from the record."""
+        try:
+            sizes = await self._record.async_sizes()
+            doc = await self._hass.async_add_executor_job(
+                self._record.history_document, [entity], start, end, sizes
+            )
+        except Exception as err:
+            raise HomeAssistantError(
+                f"the heater's record is not read: {err}"
+            ) from err
+        return draws_from_document(doc, start, end)
 
     def _history(
         self,
@@ -139,6 +160,26 @@ class InProcessClient:
             raise HomeAssistantError(
                 f"the recorder's history is not read: {err}"
             ) from err
+
+    async def draws(
+        self, entity: str, start: datetime, end: datetime
+    ) -> list[Reading]:
+        """Each draw `entity` reported from `start` to `end`."""
+        if "recorder" not in self._hass.config.components:
+            raise HomeAssistantError("the recorder is not running")
+        try:
+            doc = await get_instance(self._hass).async_add_executor_job(
+                _history_document,
+                self._hass,
+                start.astimezone(UTC),
+                end.astimezone(UTC),
+                [entity],
+            )
+        except Exception as err:
+            raise HomeAssistantError(
+                f"the recorder's history is not read: {err}"
+            ) from err
+        return draws_from_document(doc, start, end)
 
     async def forecast(self, entity: str) -> tuple[list[Reading], str | None]:
         """`entity`'s hourly forecast: each hour's temperature, and its unit.
@@ -204,6 +245,45 @@ class InProcessClient:
             except ValueError:
                 continue
         return out
+
+
+def draws_from_document(
+    doc: Any, start: datetime, end: datetime
+) -> list[Reading]:
+    """A draw volume sensor's history as the library takes a meter's draws.
+
+    Each draw's onset, from its `start_time`, not when it was reported, and
+    its gallons. A draw reported twice (its sensor back from an outage) is
+    one draw; a row that is no draw, or that names no start or no volume
+    unit, is none.
+    """
+    draws: dict[datetime, float] = {}
+    for series in doc:
+        for row in series:
+            attributes = row.get("attributes") or {}
+            began = attributes.get(ATTR_DRAW_START_TIME)
+            onset = (
+                dt_util.parse_datetime(began)
+                if isinstance(began, str)
+                else None
+            )
+            unit = attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            if (
+                onset is None
+                or onset.tzinfo is None
+                or not start <= onset <= end
+                or unit not in VolumeConverter.VALID_UNITS
+            ):
+                continue
+            try:
+                volume = float(row["state"])
+            except KeyError, TypeError, ValueError:
+                continue
+            if math.isfinite(volume) and volume > 0:
+                draws[onset.astimezone(UTC)] = VolumeConverter.convert(
+                    volume, unit, UnitOfVolume.GALLONS
+                )
+    return sorted(draws.items())
 
 
 def _temperature_unit(attributes: Mapping[str, Any]) -> str | None:

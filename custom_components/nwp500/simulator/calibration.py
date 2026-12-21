@@ -49,7 +49,6 @@ from nwp500.sim.params import (
 )
 from nwp500.sim_home_assistant import (
     Entities,
-    HistoryClient,
     HomeAssistantError,
     read_heater_history,
     record_inputs,
@@ -291,6 +290,7 @@ class SimulatorCalibration:
             circulation_speed=entities.circulation_speed,
             circulation_flow=entities.circulation_flow,
         )
+        draw_volume = runner.draw_volume_entity
         # Only now: it brings scipy's optimizers, some 35 MB that stay in
         # memory, and a heater is calibrated once a week.
         sim_calibrate = await self.hass.async_add_import_executor_job(
@@ -300,13 +300,19 @@ class SimulatorCalibration:
         try:
             if heater_record is not None and record_from is not None:
                 start = record_from
-                client: HistoryClient = RecordClient(self.hass, heater_record)
-                record = await record_inputs(client, inputs, start, now)
+                kept_client = RecordClient(self.hass, heater_record)
+                record = await record_inputs(kept_client, inputs, start, now)
+                draws = (
+                    await kept_client.draws(draw_volume, start, now)
+                    if draw_volume
+                    else []
+                )
                 sizes = await heater_record.async_sizes()
                 calibrate = partial(
                     sim_calibrate.calibrate,
                     heater_record.readings(start, sizes),
                     record=record,
+                    draws=draws,
                     params=base,
                     keep_better=kept is not None,
                 )
@@ -318,11 +324,17 @@ class SimulatorCalibration:
                 client = InProcessClient(self.hass)
                 history = await read_heater_history(client, heater, start, now)
                 record = await record_inputs(client, inputs, start, now)
+                draws = (
+                    await client.draws(draw_volume, start, now)
+                    if draw_volume
+                    else []
+                )
                 calibrate = partial(
                     sim_calibrate.calibrate_changes,
                     history.rows,
                     history.observed,
                     record=record,
+                    draws=draws,
                     notes=history.notes,
                     params=base,
                     keep_better=kept is not None,

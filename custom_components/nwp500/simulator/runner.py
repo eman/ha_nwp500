@@ -62,6 +62,7 @@ from ..const import (
     CONF_SIMULATOR_DEMAND_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_ENTITY,
     CONF_SIMULATOR_DRAW_FLOW_VOLUME,
+    CONF_SIMULATOR_DRAW_VOLUME_ENTITY,
     CONF_SIMULATOR_HUMIDITY_ENTITY,
     CONF_SIMULATOR_INLET_ENTITY,
     CONF_SIMULATOR_MIXING_VALVE_F,
@@ -536,6 +537,11 @@ class SimulatorRunner:
             ),
             weather=self.options.get(CONF_SIMULATOR_WEATHER_ENTITY),
         )
+
+    @property
+    def draw_volume_entity(self) -> str | None:
+        """The sensor of each finished draw's volume, for the calibration."""
+        return self.options.get(CONF_SIMULATOR_DRAW_VOLUME_ENTITY)
 
     def heater_entities(self) -> HeaterEntities | None:
         """The heater's own entities, as named here, for its history.

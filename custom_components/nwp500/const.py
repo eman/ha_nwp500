@@ -249,6 +249,10 @@ CONF_SIMULATOR_CIRCULATION_FLOW_ENTITY: Final = "circulation_flow_entity"
 # The household's hot water draw flow, the circulation's water not in it:
 # with it, the library replays the tank's layers from its history.
 CONF_SIMULATOR_DRAW_FLOW_ENTITY: Final = "draw_flow_entity"
+# A sensor whose every state is one finished household draw: its volume, and
+# when it began (its `start_time` attribute). The calibration's draws.
+CONF_SIMULATOR_DRAW_VOLUME_ENTITY: Final = "draw_volume_entity"
+ATTR_DRAW_START_TIME: Final = "start_time"
 # What the draw flow's gallons count: water delivered at the taps, after
 # any mixing valve (the library's default, stored as nothing), or tank
 # water, as a meter on the heater's hot outlet counts it.

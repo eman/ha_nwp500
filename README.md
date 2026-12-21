@@ -302,7 +302,8 @@ sensors for the air and humidity beside the heater, a weather forecast
 to project that air over the day, a cold water supply
 probe, a sensor that is on while hot water is in use, the circulation
 pump's speed, the household's hot water draw flow (with it, the library
-replays the tank's layers from its history), a bath's and a shower's
+replays the tank's layers from its history), each finished draw's volume
+(with it, a calibration tells draws from heat loss), a bath's and a shower's
 size, and the mixing
 valve's temperature.
 
