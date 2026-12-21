@@ -262,11 +262,15 @@ def draws_from_document(
         for row in series:
             attributes = row.get("attributes") or {}
             began = attributes.get(ATTR_DRAW_START_TIME)
-            onset = (
-                dt_util.parse_datetime(began)
-                if isinstance(began, str)
-                else None
-            )
+            try:
+                onset = (
+                    dt_util.parse_datetime(began)
+                    if isinstance(began, str)
+                    else None
+                )
+            except ValueError:
+                # Shaped as a time, but none: February 30.
+                continue
             unit = attributes.get(ATTR_UNIT_OF_MEASUREMENT)
             if (
                 onset is None

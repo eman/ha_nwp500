@@ -271,7 +271,7 @@ class SimulatorCalibration:
                     "its device information"
                 )
             base = sa.params(feature)
-        start = self._recorder_start(now)
+        recorder_start = start = self._recorder_start(now)
         if heater_record is not None:
             # What arrived since the last write is read too.
             await heater_record.async_flush(now)
@@ -302,11 +302,18 @@ class SimulatorCalibration:
                 start = record_from
                 kept_client = RecordClient(self.hass, heater_record)
                 record = await record_inputs(kept_client, inputs, start, now)
-                draws = (
-                    await kept_client.draws(draw_volume, start, now)
-                    if draw_volume
-                    else []
-                )
+                draws = []
+                if draw_volume:
+                    kept_draws = dict(
+                        await kept_client.draws(draw_volume, start, now)
+                    )
+                    if recorder_start is not None:
+                        # Those from before the sensor was chosen, which
+                        # only the recorder has.
+                        kept_draws |= await InProcessClient(self.hass).draws(
+                            draw_volume, recorder_start, now
+                        )
+                    draws = sorted(kept_draws.items())
                 sizes = await heater_record.async_sizes()
                 calibrate = partial(
                     sim_calibrate.calibrate,

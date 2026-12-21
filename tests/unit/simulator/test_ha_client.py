@@ -258,6 +258,7 @@ def test_draws_are_dated_by_their_start_and_counted_once():
             row("4.0", None),
             row("4.0", "2026-12-20T10:00:00"),
             row("4.0", "yesterday"),
+            row("4.0", "2026-02-30T10:00:00Z"),
             row("4.0", at(9), None),
             # Begun before the history.
             row("4.0", at(-1)),

@@ -272,7 +272,7 @@ async def test_the_heaters_own_record_once_it_reaches_further_back(
 async def test_the_records_draws_are_the_calibrations(
     hass: HomeAssistant, hass_storage, coordinator
 ):
-    """Kept as they change, start and all, and handed over by their start."""
+    """Kept as they change, and with them those only the recorder has."""
     _register_heater(hass)
     await _recorded(hass, timedelta(days=30))
     feature = await _started(hass, coordinator)
@@ -284,8 +284,21 @@ async def test_the_records_draws_are_the_calibrations(
     )
     await hass.async_block_till_done()
 
+    # The recorder has it too, and one from before the sensor was chosen.
+    earlier = onset - timedelta(days=2)
+    with _Library() as library:
+        library.recorder_draws.return_value = [(earlier, 4.0), (onset, 12.5)]
+        await feature.async_calibrate(MAC)
+    _, kwargs = library.fit_statuses.call_args
+    assert kwargs["draws"] == [(earlier, 4.0), (onset, 12.5)]
+    _, start, end = library.recorder_draws.await_args.args
+    assert end - start == timedelta(days=10)
+
+    # Without the recorder, the record's alone.
+    hass.config.components.remove("recorder")
     with _Library() as library:
         await feature.async_calibrate(MAC)
+    library.recorder_draws.assert_not_awaited()
     _, kwargs = library.fit_statuses.call_args
     assert kwargs["draws"] == [(onset, 12.5)]
     await _stop(hass)
