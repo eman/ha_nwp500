@@ -61,6 +61,7 @@
             "description": "Optional. Each sensor adds what it measures: when water is drawn, how much, and the mains' temperature. The simulator answers without them, from the tank's own probes.",
             "data": {
               "demand_entity": "Hot water in use",
+              "draw_volume_entity": "Hot water draw volume",
               "draw_flow_entity": "Hot water draw flow",
               "draw_flow_volume": "What the draw flow counts",
               "inlet_entity": "Cold water supply temperature",
@@ -69,6 +70,7 @@
             },
             "data_description": {
               "demand_entity": "A binary sensor that is on while the household draws hot water, its circulation's water not counted. It says when water is being drawn, and which of the supply probe's readings are long draws.",
+              "draw_volume_entity": "A sensor that updates once for each finished household draw: its state is the hot water delivered, the circulation's water not counted, and its start_time attribute is when the draw began. The simulator's calibration fits the tank on these draws, so their cooling isn't taken for heat loss.",
               "draw_flow_entity": "The household's hot water draw flow now, the circulation's water not in it, and 0 while nothing is drawn. With it, the simulator replays the heater's recorded history and the flow's through the tank's layers, so its hot water reads what is left, not only what the tank's probes show. It must be recorded.",
               "draw_flow_volume": "Delivered water, the default, for a flow measured at the taps, after any mixing valve. Tank water for a flow measured on the heater's hot outlet, before the valve: each gallon then takes the tank's water one for one.",
               "inlet_entity": "A temperature probe on the cold water supply. Needs the hot water in use sensor: the simulator reads the mains' temperature from the probe over long draws, which that sensor marks.",
@@ -220,6 +222,7 @@
             "description": "Optional. Each sensor adds what it measures: when water is drawn, how much, and the mains' temperature. The simulator answers without them, from the tank's own probes.",
             "data": {
               "demand_entity": "Hot water in use",
+              "draw_volume_entity": "Hot water draw volume",
               "draw_flow_entity": "Hot water draw flow",
               "draw_flow_volume": "What the draw flow counts",
               "inlet_entity": "Cold water supply temperature",
@@ -228,6 +231,7 @@
             },
             "data_description": {
               "demand_entity": "A binary sensor that is on while the household draws hot water, its circulation's water not counted. It says when water is being drawn, and which of the supply probe's readings are long draws.",
+              "draw_volume_entity": "A sensor that updates once for each finished household draw: its state is the hot water delivered, the circulation's water not counted, and its start_time attribute is when the draw began. The simulator's calibration fits the tank on these draws, so their cooling isn't taken for heat loss.",
               "draw_flow_entity": "The household's hot water draw flow now, the circulation's water not in it, and 0 while nothing is drawn. With it, the simulator replays the heater's recorded history and the flow's through the tank's layers, so its hot water reads what is left, not only what the tank's probes show. It must be recorded.",
               "draw_flow_volume": "Delivered water, the default, for a flow measured at the taps, after any mixing valve. Tank water for a flow measured on the heater's hot outlet, before the valve: each gallon then takes the tank's water one for one.",
               "inlet_entity": "A temperature probe on the cold water supply. Needs the hot water in use sensor: the simulator reads the mains' temperature from the probe over long draws, which that sensor marks.",

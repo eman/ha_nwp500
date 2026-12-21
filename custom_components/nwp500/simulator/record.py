@@ -17,9 +17,10 @@ Two series, a file of each per UTC day, gzipped, under
   (`status_history.iter_read`) and calibrates on them
   (`sim_calibrate.calibrate`).
 - ``inputs/``: each change of the simulator's input entities (its air,
-  humidity, demand and circulation pump), as the recorder's history holds
-  a row: entity, state, unit and when. The library reads them as it reads
-  the recorder's (`sim_home_assistant.record_inputs`).
+  humidity, demand, draw volume and circulation pump), as the recorder's
+  history holds a row: entity, state, unit and when, and a draw's start.
+  The library reads them as it reads the recorder's
+  (`sim_home_assistant.record_inputs`).
 
 Lines are kept in memory and written every `FLUSH_EVERY`, and when the
 simulator stops, each write a gzip member of its own. A day of statuses
@@ -44,7 +45,7 @@ from homeassistant.core import HomeAssistant, State
 from nwp500 import status_history
 from nwp500.status_history import TimedStatus
 
-from ..const import simulator_heater_record_directory
+from ..const import ATTR_DRAW_START_TIME, simulator_heater_record_directory
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,16 +128,25 @@ def _lines(path: Path, size: int | None = None) -> Iterator[str]:
 def _state_row(state: State) -> dict[str, Any]:
     """A state as the recorder's history gives it, as far as it is read.
 
-    Its entity, state, unit and instant: what the library reads of a row.
+    Its entity, state, unit and instant: what the library reads of a row;
+    and when a draw began (`ha_client.draws_from_document`).
     """
     row: dict[str, Any] = {
         "entity_id": state.entity_id,
         "state": state.state,
         "last_updated": state.last_updated.isoformat(),
     }
+    attributes: dict[str, Any] = {}
     unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
     if unit is not None:
-        row["attributes"] = {ATTR_UNIT_OF_MEASUREMENT: unit}
+        attributes[ATTR_UNIT_OF_MEASUREMENT] = unit
+    began = state.attributes.get(ATTR_DRAW_START_TIME)
+    if isinstance(began, datetime):
+        began = began.isoformat()
+    if isinstance(began, str):
+        attributes[ATTR_DRAW_START_TIME] = began
+    if attributes:
+        row["attributes"] = attributes
     return row
 
 

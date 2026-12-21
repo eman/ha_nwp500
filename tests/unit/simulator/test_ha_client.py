@@ -21,7 +21,10 @@ from nwp500.sim_home_assistant import (
     HomeAssistantError,
 )
 
-from custom_components.nwp500.simulator.ha_client import InProcessClient
+from custom_components.nwp500.simulator.ha_client import (
+    InProcessClient,
+    draws_from_document,
+)
 
 
 class _Response:
@@ -222,3 +225,49 @@ async def test_a_forecast_that_cannot_be_read_is_reported(hass: HomeAssistant):
     hass.states.async_set("weather.home", "sunny", {"temperature_unit": "°F"})
     with pytest.raises(HomeAssistantError, match="not read"):
         await client.forecast("weather.home")
+
+
+def test_draws_are_dated_by_their_start_and_counted_once():
+    start = dt_util.utcnow() - timedelta(days=1)
+    end = start + timedelta(days=1)
+
+    def row(state: str, began: Any, unit: str | None = "gal") -> dict[str, Any]:
+        return {
+            "entity_id": "sensor.draw_volume",
+            "state": state,
+            "last_updated": end.isoformat(),
+            "attributes": {"start_time": began, "unit_of_measurement": unit},
+        }
+
+    def at(hours: float) -> str:
+        return (start + timedelta(hours=hours)).isoformat()
+
+    doc = [
+        [
+            row("3.0", at(2)),
+            # The same volume again, another draw.
+            row("3.0", at(5)),
+            # An outage, then the last draw reported again.
+            {"entity_id": "sensor.draw_volume", "state": "unavailable"},
+            row("unknown", at(6)),
+            row("3.0", at(5)),
+            row("37.85411784", at(1), "L"),
+            # No draw, and none that can be placed or measured.
+            row("0", at(7)),
+            row("nan", at(8)),
+            row("4.0", None),
+            row("4.0", "2026-12-20T10:00:00"),
+            row("4.0", "yesterday"),
+            row("4.0", "2026-02-30T10:00:00Z"),
+            row("4.0", at(9), None),
+            # Begun before the history.
+            row("4.0", at(-1)),
+        ]
+    ]
+    got = draws_from_document(doc, start, end)
+    assert [(t - start, round(g, 6)) for t, g in got] == [
+        (timedelta(hours=1), 10.0),
+        (timedelta(hours=2), 3.0),
+        (timedelta(hours=5), 3.0),
+    ]
+    assert draws_from_document([], start, end) == []

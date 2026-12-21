@@ -48,6 +48,13 @@
   on the pump's runs over the last 14 days of history, in place of the
   library's default, and its report has a "Circulation's flow (gal/min)"
   line. Without it nothing changes.
+- **Hot water draw volume, a new simulator option.** Under Hot water use:
+  a sensor that updates once for each finished household draw, with the
+  water delivered as its state and when the draw began in its
+  `start_time` attribute. A calibration then fits the tank on those
+  draws, so the cooling they cause isn't taken for heat loss. The
+  simulator's own record keeps them for 61 days, as it does its other
+  inputs. Without it nothing changes.
 
 ### Changed
 
