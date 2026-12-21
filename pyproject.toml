@@ -31,7 +31,9 @@ test-nosim = [
     "jsonschema>=4.26.0",
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
-    "pytest-homeassistant>=2026.12.2",
+    # Its `bluetooth` extra holds habluetooth to Home Assistant's own pin:
+    # the package patches habluetooth's functions in every test.
+    "pytest-homeassistant[bluetooth]>=2026.12.2",
     "pytest-timeout>=2.4.0",
 ]
 test = [
