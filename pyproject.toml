@@ -62,7 +62,7 @@ dev = [
     {include-group = "lint"},
     "mypy>=2.4.1",
     "basedpyright>=1.40.2",
-    "tox>=4.68.3",
+    "tox>=4.70.0",
     "tox-uv>=1.39.3",
 ]
 
