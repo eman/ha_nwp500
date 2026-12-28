@@ -48,7 +48,7 @@ mypy = [
 basedpyright = [
     {include-group = "sim"},
     "homeassistant>=2026.11.0",
-    "basedpyright>=1.40.2",
+    "basedpyright>=1.40.3",
 ]
 lint = [
     "ruff>=0.17.8",
@@ -61,7 +61,7 @@ dev = [
     {include-group = "test"},
     {include-group = "lint"},
     "mypy>=2.5.0",
-    "basedpyright>=1.40.2",
+    "basedpyright>=1.40.3",
     "tox>=4.70.0",
     "tox-uv>=1.40.1",
 ]
