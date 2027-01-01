@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2027-01-01
+
 ### Fixed
 
 - **Updating no longer leaves the integration failing to import until a
@@ -2486,7 +2488,8 @@ This section tracks changes in the nwp500-python library that this integration d
 - Device-based integration with proper device registry support
 - Integration with nwp500-python library v3.1.2
 
-[Unreleased]: https://github.com/eman/ha_nwp500/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/eman/ha_nwp500/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/eman/ha_nwp500/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/eman/ha_nwp500/compare/v0.22.2...v0.23.0
 [0.22.2]: https://github.com/eman/ha_nwp500/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/eman/ha_nwp500/compare/v0.22.0...v0.22.1
